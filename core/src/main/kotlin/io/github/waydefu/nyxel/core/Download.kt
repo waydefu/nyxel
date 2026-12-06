@@ -94,6 +94,8 @@ interface DownloadController {
 interface DownloadStore {
     fun observeActive(): Flow<List<DownloadRecord>>
     fun observeCompleted(): Flow<List<DownloadRecord>>
+    /** Failed records, newest first; they are in neither of the other lists. */
+    fun observeFailed(): Flow<List<DownloadRecord>>
     suspend fun get(id: DownloadId): DownloadRecord?
     suspend fun insert(record: DownloadRecord)
     /** Applies [on]; an illegal transition changes nothing and returns null. */
