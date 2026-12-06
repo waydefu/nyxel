@@ -1,11 +1,18 @@
 package io.github.waydefu.nyxel.feature.settings
 
+import io.github.waydefu.nyxel.core.AuthContext
+import io.github.waydefu.nyxel.core.DownloadRequest
+import io.github.waydefu.nyxel.core.EngineEvent
 import io.github.waydefu.nyxel.core.EngineUpdate
 import io.github.waydefu.nyxel.core.Failure
 import io.github.waydefu.nyxel.core.FailureKind
 import io.github.waydefu.nyxel.core.MediaEngine
+import io.github.waydefu.nyxel.core.MediaInfo
 import io.github.waydefu.nyxel.core.Outcome
+import io.github.waydefu.nyxel.core.SourceUrl
+import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -22,6 +29,8 @@ class EngineViewModelTest {
     private class FakeEngine(var version: Outcome<String>, var update: Outcome<EngineUpdate>) : MediaEngine {
         override suspend fun version() = version
         override suspend fun update() = update
+        override suspend fun probe(url: SourceUrl, auth: AuthContext): Outcome<MediaInfo> = error("unused")
+        override fun download(request: DownloadRequest, workDir: File): Flow<EngineEvent> = error("unused")
     }
 
     @BeforeEach fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())

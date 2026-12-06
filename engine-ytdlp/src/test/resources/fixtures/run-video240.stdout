@@ -1,0 +1,31 @@
+[youtube] Extracting URL: https://www.youtube.com/watch?v=jNQXAC9IVRw
+[youtube] jNQXAC9IVRw: Downloading webpage
+[youtube] jNQXAC9IVRw: Downloading visionos player API JSON
+[youtube] jNQXAC9IVRw: Downloading m3u8 information
+[info] jNQXAC9IVRw: Downloading 1 format(s): 133+140
+[download] Destination: /data/work/jNQXAC9IVRw.f133.mp4
+[nyxel] 1024|433081|NA|82520.93869003016|5
+[nyxel] 3072|433081|NA|219875.1196737257|1
+[nyxel] 7168|433081|NA|475317.31916777336|0
+[nyxel] 15360|433081|NA|911843.9335909303|0
+[nyxel] 31744|433081|NA|1520203.5346585524|0
+[nyxel] 64512|433081|NA|752488.8194357925|0
+[nyxel] 130048|433081|NA|556510.9275698265|0
+[nyxel] 261120|433081|NA|445079.3955920254|0
+[nyxel] 433081|433081|NA|405037.6971812174|0
+[nyxel] 433081|433081|NA|351743.14775791194|NA
+[download] Destination: /data/work/jNQXAC9IVRw.f140.m4a
+[nyxel] 1024|309288|NA|30597.255102549672|10
+[nyxel] 3072|309288|NA|86969.0654247241|3
+[nyxel] 7168|309288|NA|192806.9355360029|1
+[nyxel] 15360|309288|NA|399891.43378541945|0
+[nyxel] 31744|309288|NA|421714.0645569981|0
+[nyxel] 64512|309288|NA|430178.87038017425|0
+[nyxel] 130048|309288|NA|386925.4819479745|0
+[nyxel] 261120|309288|NA|364724.51612129767|0
+[nyxel] 309288|309288|NA|374080.48303161253|0
+[nyxel] 309288|309288|NA|356248.6891899871|NA
+[Merger] Merging formats into "/data/work/jNQXAC9IVRw.mp4"
+Deleting original file /data/work/jNQXAC9IVRw.f140.m4a (pass -k to keep)
+Deleting original file /data/work/jNQXAC9IVRw.f133.mp4 (pass -k to keep)
+/data/work/jNQXAC9IVRw.mp4
