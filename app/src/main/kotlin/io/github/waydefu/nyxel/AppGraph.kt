@@ -40,9 +40,11 @@ class AppGraph(context: Context) {
         DownloadRunner(engine, store, library, log, { File(app.noBackupFilesDir, "work/${it.value}") }, clock)
     }
 
-    val workerFactory by lazy { DownloadWorkerFactory({ runner }, store, notifications, controller::pump) }
+    // `{ controller.pump() }`, not `controller::pump`: a bound reference reads `controller` now, and creating it calls
+    // WorkManager.getInstance, which asks NyxelApp for this factory again (init cycle, StackOverflowError on device).
+    val workerFactory by lazy { DownloadWorkerFactory({ runner }, store, notifications) { controller.pump() } }
 
     val reconciler by lazy {
-        DownloadReconciler(store, { WorkManager.getInstance(app).activeDownloadWorkNames() }, controller::pump)
+        DownloadReconciler(store, { WorkManager.getInstance(app).activeDownloadWorkNames() }) { controller.pump() }
     }
 }
