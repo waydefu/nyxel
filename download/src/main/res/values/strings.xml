@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_channel_name">下載</string>
+    <string name="download_stage_downloading">下載中</string>
+    <string name="download_stage_merging">合併中</string>
+    <string name="download_stage_converting">轉檔中</string>
+    <string name="download_stage_embedding">嵌入中繼資料</string>
+    <string name="download_completed">下載完成</string>
+    <string name="download_failed">下載失敗</string>
+</resources>
