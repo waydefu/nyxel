@@ -21,11 +21,8 @@
     <string name="share_section_audio_en">Music</string>
     <string name="share_tile_opus">Opus</string>
     <string name="share_tile_m4a">M4A</string>
-    <string name="share_tile_320">320</string>
-    <string name="share_tile_128">128</string>
-    <string name="share_detail_opus">最佳音質</string>
-    <string name="share_detail_aac">AAC</string>
-    <string name="share_detail_mp3">MP3</string>
+    <string name="share_tile_320">MP3 320</string>
+    <string name="share_tile_128">MP3 128</string>
     <string name="share_size_about">約 %1$s</string>
     <string name="share_last_used">上次使用</string>
 </resources>

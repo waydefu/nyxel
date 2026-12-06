@@ -42,12 +42,6 @@ fun AudioPreset.mainRes(): Int = when (this) {
     AudioPreset.MP3_128 -> R.string.share_tile_128
 }
 
-@StringRes
-fun AudioPreset.detailRes(): Int = when (this) {
-    AudioPreset.BEST_OPUS -> R.string.share_detail_opus
-    AudioPreset.M4A_AAC -> R.string.share_detail_aac
-    AudioPreset.MP3_320, AudioPreset.MP3_128 -> R.string.share_detail_mp3
-}
 
 /** "1080p 60fps，約 268 MB，上次使用"; the texts arrive already translated. */
 fun tileDescription(name: String, sizeText: String, lastUsedText: String?): String =
