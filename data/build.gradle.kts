@@ -1,4 +1,4 @@
-plugins { id("nyxel.android.library") }
+plugins { id("nyxel.android.room") }
 
 // DownloadStore, SettingsStore, MediaLibrary (MediaStore), AppLog.
 dependencies {
