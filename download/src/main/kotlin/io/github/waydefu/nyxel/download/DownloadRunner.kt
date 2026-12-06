@@ -17,6 +17,11 @@ class DownloadRunner(
 ) {
     suspend fun run(id: DownloadId) {
         val record = store.get(id) ?: return
+        // Only one work per id runs at a time, so Running/Publishing here means the system stopped the previous attempt
+        // (e.g. network lost) and WorkManager is re-running it: requeue, then start; partial files resume.
+        if (record.state is DownloadState.Running || record.state == DownloadState.Publishing) {
+            store.transition(id, DownloadEvent.Interrupted)
+        }
         if (store.transition(id, DownloadEvent.Started) == null) {
             log.info(TAG, "skip ${id.value}: not startable from ${record.state}")
             return

@@ -34,6 +34,14 @@ class DownloadRunnerTest {
         assertFalse(workDir().exists())
     }
 
+    @Test fun rerunAfterSystemStopRequeuesAndCompletes() = runTest {
+        val stale = InMemoryDownloadStore(listOf(rec("a", DownloadState.Running(prog()))))
+        engine.script = listOf(EngineEvent.Finished(listOf(file("v.mp4", 3))))
+        DownloadRunner(engine, stale, library, log, { workDir().also { it.mkdirs() } }, { now }).run(id)
+        assertTrue(stale.state(id) is DownloadState.Completed)
+        assertEquals("Interrupted", stale.applied.first().second::class.simpleName)
+    }
+
     @Test fun engineFailureFailsAndKeepsWorkDir() = runTest {
         file("x.part", 1)
         val f = Failure(FailureKind.NETWORK, "x", true)

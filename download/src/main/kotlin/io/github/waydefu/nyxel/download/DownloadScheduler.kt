@@ -46,7 +46,11 @@ class WorkManagerDownloadController(
         pump()
     }
 
-    /** Also called by workers when they finish and by [DownloadReconciler]. KEEP makes repeated pumps harmless. */
+    /**
+     * Also called by workers when they finish and by [DownloadReconciler]. APPEND_OR_REPLACE: a retry that lands while the
+     * old work is still finishing runs right after it instead of being dropped; a duplicate append finds the record no
+     * longer Queued and the runner skips it.
+     */
     suspend fun pump() {
         val records = store.observeActive().first()
         for (id in pickNext(records, MAX_CONCURRENT)) {
@@ -56,7 +60,7 @@ class WorkManagerDownloadController(
                 .addTag(WORK_TAG)
                 .addTag(workNameOf(id))
                 .build()
-            work.enqueueUniqueWork(workNameOf(id), ExistingWorkPolicy.KEEP, request)
+            work.enqueueUniqueWork(workNameOf(id), ExistingWorkPolicy.APPEND_OR_REPLACE, request)
         }
     }
 }
