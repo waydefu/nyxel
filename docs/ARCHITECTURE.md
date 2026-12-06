@@ -168,13 +168,14 @@ fun interface AuthProvider { suspend fun authFor(url: SourceUrl): AuthContext }
 
 ### yt-dlp 怎麼隔離
 
-`:engine-ytdlp` 對外只有一個 `class YtDlpEngine(...) : MediaEngine`，內部四個檔各管一件事：
+`:engine-ytdlp` 對外只有一個 `class YtDlpEngine(...) : MediaEngine`，內部五個檔各管一件事：
 
 | 檔案 | 職責 | yt-dlp 或站點變動時 |
 |---|---|---|
 | `YtDlpArgs.kt` | 純函式 `buildArgs(request, workDir): List<String>`。SPEC §4 全在這裡：1080p 以下優先 MP4／H.264、1440p 以上照來源、remux 不重新編碼、MP3 轉檔、字幕嵌入或另存 | 選項名稱或格式語法改了，改這個檔 |
 | `YtDlpInfoParser.kt` | 純函式 `parse(json: String): Outcome<MediaInfo>`，用 `kotlinx-serialization-json` 的 `JsonElement`（不用編譯器外掛） | JSON 欄位改了，改這個檔 |
 | `YtDlpErrorMapper.kt` | 純函式 `map(exitCode, stderr): Failure`，一張樣式對 `FailureKind` 的表 | 錯誤訊息改了，加一列 |
+| `YtDlpProgress.kt` | 純函式 `parse(line): EngineEvent.Progress?`，把 `--progress-template` 的一行與 `[Merger]` 等階段行轉成進度事件 | 進度樣板或階段標籤改了，改這個檔 |
 | `YtDlpRunner.kt` | 唯一呼叫 `youtubedl-android` 的地方：初始化、執行、進度回呼、中止、更新 | 函式庫 API 改了，改這個檔 |
 
 護欄：函式庫自己的資料型別不得出現在這個模組的 `public` 簽名上；CI 檢查 `com.yausername` 只出現在這個模組。功能模組拿到的是 `FormatChoice`（語意），不是 `-f` 字串，所以站點改版時介面那一側完全不用動。
