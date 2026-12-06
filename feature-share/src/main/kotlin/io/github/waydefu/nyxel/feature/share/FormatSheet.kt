@@ -167,11 +167,8 @@ private fun Tile(row: FormatMenu.Row, modifier: Modifier, onPick: (FormatMenu.Ro
     when (choice) {
         is FormatChoice.Video -> {
             main = choice.mainLabel()
-            detail = listOfNotNull(
-                "p",
-                if (choice.fps >= 60) stringResource(R.string.share_badge_60) else null,
-                if (choice.hdr) stringResource(R.string.share_badge_hdr) else null,
-            ).joinToString(" ")
+            val fps = if (choice.fps >= 60) stringResource(R.string.share_badge_60) else ""
+            detail = "p$fps" + if (choice.hdr) " " + stringResource(R.string.share_badge_hdr) else ""
             name = choice.spokenLabel()
             mainSize = 22
         }
@@ -205,9 +202,9 @@ private fun Tile(row: FormatMenu.Row, modifier: Modifier, onPick: (FormatMenu.Ro
             .semantics(mergeDescendants = true) { contentDescription = description },
     ) {
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(main, color = textColor, fontSize = mainSize.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(detail, color = mutedColor, fontSize = 11.sp, maxLines = 1)
-            Text(size, color = mutedColor, fontSize = 11.sp, maxLines = 1)
+            // Two lines only: three did not fit in the 72dp tile on a real phone (size line clipped).
+            Text(main, color = textColor, fontSize = mainSize.sp, lineHeight = mainSize.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text("$detail · $size", color = mutedColor, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1)
         }
         if (row.highlighted) Star(Modifier.align(Alignment.TopEnd).padding(6.dp).size(12.dp))
     }
