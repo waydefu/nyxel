@@ -85,8 +85,10 @@ internal object YtDlpInfoParser {
             .map { (key, group) ->
                 val (h, fps, hdr) = key
                 val sized = group.filter { it.size != null }
-                val chosen = (if (h <= 1080) sized.filter { it.vcodec!!.startsWith("avc1") } else emptyList())
-                    .ifEmpty { sized }.maxByOrNull { it.size!! }
+                // Same codec preference as YtDlpArgs (<=1080: avc1) and yt-dlp's own sort above it (av01, then vp9).
+                val preferred = if (h <= 1080) listOf("avc1") else listOf("av01", "vp9", "vp09")
+                val chosen = preferred.firstNotNullOfOrNull { c -> sized.filter { it.vcodec!!.startsWith(c) }.ifEmpty { null } }
+                    .orEmpty().ifEmpty { sized }.maxByOrNull { it.size!! }
                 // The chosen format may already carry audio (progressive source): then it is used alone.
                 val audio = if (h <= 1080) m4a ?: anyAudio else opus ?: anyAudio
                 val bytes = chosen?.let { if (it.hasAudio) it.size else it.size!! + (audio ?: 0L) }

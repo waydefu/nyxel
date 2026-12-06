@@ -22,11 +22,11 @@ class YtDlpInfoParserTest {
         assertEquals("Blender", i.uploader)
         assertEquals(635L, i.durationSec)
         // Hand-computed: video part + audio part. 1080/60 = avc1 299 (257619653) + m4a 140 (10271496);
-        // 2160/60 = largest (vp9 315, 1362269481) + largest opus (251-drc, 10258925).
+        // 2160/60 = av01 401 (712445280, what yt-dlp itself picks) + largest opus (251-drc, 10258925).
         assertEquals(
             listOf(
-                VideoOption(2160, 60, false, 1372528406L),
-                VideoOption(1440, 60, false, 483622629L),
+                VideoOption(2160, 60, false, 722704205L),
+                VideoOption(1440, 60, false, 322813238L),
                 VideoOption(1080, 60, false, 267891149L),
                 VideoOption(720, 60, false, 160796363L),
                 VideoOption(480, 30, false, 38478640L),

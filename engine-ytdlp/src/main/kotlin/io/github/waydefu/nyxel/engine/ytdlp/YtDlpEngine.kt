@@ -13,7 +13,6 @@ import io.github.waydefu.nyxel.core.Outcome
 import io.github.waydefu.nyxel.core.SourceUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
@@ -43,7 +42,8 @@ class YtDlpEngine(context: Context) : MediaEngine {
         val result = try {
             withContext(Dispatchers.IO) {
                 runner.run(YtDlpArgs.buildArgs(request, workDir), pid) { line ->
-                    YtDlpProgress.parse(line)?.let { trySendBlocking(it) }
+                    // Progress is lossy: drop it rather than block the reader thread (and yt-dlp) on a slow collector.
+                    YtDlpProgress.parse(line)?.let { trySend(it) }
                 }
             }
         } catch (e: CancellationException) {
