@@ -1,10 +1,17 @@
 # 夜影 Nyxel 程式架構
 
-狀態：已核准（2026-12-07），尚無程式碼。依據 [SPEC.md](SPEC.md) 與 [AGENTS.md](../AGENTS.md)。新增、搬移或刪除模組時，在同一個 PR 更新本檔。
+狀態：已核准（2026-12-07）；第 1 期骨架已建立，模組與建置設定以 repo 內的 `settings.gradle.kts` 與 `build-logic/` 為準。依據 [SPEC.md](SPEC.md) 與 [AGENTS.md](../AGENTS.md)。新增、搬移或刪除模組時，在同一個 PR 更新本檔。
 目標：一個人或一個 AI 代理不必讀全專案，就能安全修改任一功能。
 
-未查證事項（寫這份提案時查不到函式庫文件，以下幾點憑既有知識，第 1 期開工的技術驗證要先確認）：
-`youtubedl-android` 0.18.1 的實際 API 名稱；KSP 是否已有對應 Kotlin 2.4.21 的版本；AGP 9.5.3 是否內建 Kotlin 支援；WorkManager 是否仍間接帶入 Room runtime；Android 15 以上 `dataSync` 前景服務的時數上限對長時間下載的影響。
+開工前查證（2026-12-07，來源：Maven metadata、函式庫原始碼、Android 官方文件）：
+
+| 項目 | 結果 |
+|---|---|
+| `youtubedl-android` 0.18.1 | 最新版（2025-11-16）。Maven `io.github.junkfood02.youtubedl-android:library`／`ffmpeg`。API：`YoutubeDL.getInstance().init(ctx)`、`execute(request, processId, callback: (Float, Long, String) -> Unit)`、`getInfo()`、`destroyProcessById(id)`、`updateYoutubeDL(ctx, UpdateChannel.STABLE)`、`version(ctx)`。內建 QuickJS 並自動加 `--js-runtimes`。需要 `extractNativeLibs="true"`。 |
+| KSP | 自 2.3 起版本與 Kotlin 脫鉤，最新 2.3.15，要求 KGP ≥ 2.2.10。與 AGP 9 內建 Kotlin 的相容性要在加入 Room 時實際建置確認；不行就走本檔末段的手寫 SQLite 備案。 |
+| AGP 9.5.3 內建 Kotlin | 是；不得套 `org.jetbrains.kotlin.android`（waydefu/stuntloc 已實證）。AGP 9.5.3 會自 Maven 取得 `linux_arm64` 原生 aapt2，aarch64 主機不需另外處理。 |
+| WorkManager 2.12.0 | 仍依賴 `room-runtime` 2.7.0（Room 最新 2.8.5）；`:data` 用 Room 時版本由 Gradle 取較高者。 |
+| `dataSync` 前景服務（targetSdk ≥ 35） | 24 小時內累計上限 6 小時，使用者把 App 帶到前景即重置。一般下載遠低於此；超時由系統停止服務，`DownloadReconciler` 會把項目改回 `Queued`。 |
 
 ---
 
@@ -303,7 +310,7 @@ data class Failure(val kind: FailureKind, val detail: String?, val retryable: Bo
 | Android build | `assembleDebug` 與不簽章的 `assembleRelease` | 編不過 |
 | 單元測試 | 全部 JVM 測試 | 規則被改壞 |
 | Android lint | `lint`，警告視為錯誤，不設 baseline | 資源、API level、無障礙 |
-| 模組依賴規則 | `scripts/check-module-deps.py` 讀各 `build.gradle.kts` 的 `project(":…")`，對照 `governance/module-deps.json` 的允許清單 | 功能互相依賴、功能直接依賴 `:data` 或 `:engine-ytdlp` |
+| 模組依賴規則 | `scripts/check_module_deps.py` 讀各 `build.gradle.kts` 的 `project(":…")`，對照 `governance/module-deps.json` 的允許清單 | 功能互相依賴、功能直接依賴 `:data` 或 `:engine-ytdlp` |
 | 禁用 import | 同一支腳本：`com.yausername` 只能在 `:engine-ytdlp`；`androidx.work` 只能在 `:download` 與 `:app`；`androidx.room` 只能在 `:data` | 隔離被繞過 |
 | Manifest 清單 | 合併後的 Manifest 對照 `governance/manifest-allowlist.json`（權限、`exported` 元件只有兩個） | 多出權限或對外元件 |
 | CodeQL | `java-kotlin`，手動建置模式 | 安全性問題 |

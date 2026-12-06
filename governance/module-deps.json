@@ -1,0 +1,49 @@
+{
+  "_comment": "Allowed project dependencies per module and where restricted packages may be imported. docs/ARCHITECTURE.md §2, §8.",
+  "modules": {
+    ":core": [],
+    ":testing": [
+      ":core"
+    ],
+    ":ui": [
+      ":core"
+    ],
+    ":engine-ytdlp": [
+      ":core"
+    ],
+    ":data": [
+      ":core"
+    ],
+    ":download": [
+      ":core",
+      ":ui"
+    ],
+    ":feature-share": [
+      ":core",
+      ":ui"
+    ],
+    ":feature-library": [
+      ":core",
+      ":ui"
+    ],
+    ":feature-settings": [
+      ":core",
+      ":ui"
+    ],
+    ":app": [
+      "*"
+    ]
+  },
+  "imports": {
+    "com.yausername": [
+      ":engine-ytdlp"
+    ],
+    "androidx.work": [
+      ":download",
+      ":app"
+    ],
+    "androidx.room": [
+      ":data"
+    ]
+  }
+}
