@@ -18,8 +18,10 @@ Verified 2026-12-07 on the maintainer's host: Gradle 9.7.0 (wrapper), AGP 9.5.3,
 
 Every build, lint, test run over more than five files, and every browser or device run goes through the machine-wide
 queue `f8-heavy` (it admits a job only when free RAM allows; exit 75 = not admitted, retry later, never bypass it).
-Use `--no-daemon` so no daemon keeps holding RAM afterwards. Run long builds in the background; a cold build takes about
-13 minutes, a warm one a few minutes.
+Use `--no-daemon` so no daemon keeps holding RAM afterwards. A cold build takes about 13 minutes, a warm one a few
+minutes: run it in the foreground with a long tool timeout (up to 10 minutes), or in the background and wait for its
+completion notice. Never wait with a `while pgrep -f …; do sleep …; done` loop: `pgrep -f` matches the loop's own
+command line, so it never ends and keeps running after the agent that started it is gone.
 
 ```bash
 f8-heavy ./gradlew --no-daemon --console=plain :core:test :app:assembleDebug
