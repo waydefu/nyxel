@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Nyxel" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/nyxel_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <color name="nyxel_background">#FF0C0916</color>
+</resources>

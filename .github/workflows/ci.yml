@@ -9,11 +9,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # Single stable required check. Add Android build/test steps here (or as needs: jobs) in phase 1.
+  # Single stable required check: governance, module boundaries, then the Android build, JVM tests and lint.
   final-gate:
     name: final-gate
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 verified tag
         with:
@@ -28,3 +28,19 @@ jobs:
       - name: Parse workflow, issue forms and dependabot YAML
         run: |
           ruby -ryaml -e 'ARGV.each { |p| YAML.safe_load(File.read(p), aliases: false); puts "YAML OK #{p}" }' .github/workflows/*.yml .github/ISSUE_TEMPLATE/*.yml .github/dependabot.yml
+      - name: Module boundaries (governance/module-deps.json)
+        run: python3 -I scripts/check_module_deps.py .
+      - name: Module boundary check fails closed on a forbidden dependency
+        run: |
+          tmp=$(mktemp -d)
+          cp -r . "$tmp/repo"
+          echo 'dependencies { implementation(project(":data")) }' >> "$tmp/repo/feature-share/build.gradle.kts"
+          if python3 -I scripts/check_module_deps.py "$tmp/repo"; then echo "negative control passed unexpectedly"; exit 1; fi
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      # Validates the Gradle wrapper checksum and caches dependencies.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: JVM tests, debug build, lint
+        run: ./gradlew --console=plain test assembleDebug lint

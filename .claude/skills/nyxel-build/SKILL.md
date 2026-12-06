@@ -1,0 +1,60 @@
+---
+name: nyxel-build
+description: Build, test and install the Nyxel Android app on the maintainer's aarch64 host (POCO F8 Ultra running Termux + Ubuntu PRoot). Use before any Gradle build, unit test run, lint, APK install or device check in this repo.
+---
+
+# Building Nyxel
+
+Verified 2026-12-07 on the maintainer's host: Gradle 9.7.0 (wrapper), AGP 9.5.3, Kotlin 2.4.21, JDK 21.
+
+## One-time setup
+
+- Android SDK at `/root/android-sdk` (platforms `android-37.2`, build-tools 35/36). Point Gradle at it with an untracked
+  `local.properties` containing `sdk.dir=/root/android-sdk` (git-ignored; never commit it).
+- No aapt2 workaround is needed: AGP 9.5.3 downloads a native `linux_arm64` aapt2 from Maven by itself.
+- Never apply `org.jetbrains.kotlin.android`: AGP 9 compiles Kotlin itself and refuses that plugin.
+
+## Running Gradle
+
+Every build, lint, test run over more than five files, and every browser or device run goes through the machine-wide
+queue `f8-heavy` (it admits a job only when free RAM allows; exit 75 = not admitted, retry later, never bypass it).
+Use `--no-daemon` so no daemon keeps holding RAM afterwards. Run long builds in the background; a cold build takes about
+13 minutes, a warm one a few minutes.
+
+```bash
+f8-heavy ./gradlew --no-daemon --console=plain :core:test :app:assembleDebug
+```
+
+| Goal | Tasks |
+|---|---|
+| JVM tests of one module | `:core:test`, `:engine-ytdlp:testDebugUnitTest`, ... |
+| Everything CI runs | `test assembleDebug lint` |
+| Debug APK | `:app:assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk` (about 90 MB, arm64 only) |
+
+Checks that need no Gradle (fast, run them before pushing):
+
+```bash
+python3 -I scripts/check_governance.py .
+python3 -I scripts/check_module_deps.py .
+```
+
+## Adding a module
+
+1. Create `<module>/build.gradle.kts` with one convention plugin from `build-logic/src/main/kotlin/`:
+   `nyxel.jvm` (pure Kotlin), `nyxel.android.library`, `nyxel.android.compose` (library + Compose),
+   `nyxel.android.feature` (screen module; adds `:core`, `:ui` and Compose deps), `nyxel.android.application` (`:app` only).
+   Plugins that live only on build-logic's classpath (for example the Compose compiler plugin) cannot be applied by id
+   from a module; wrap them in a convention plugin.
+2. Add it to `include(...)` in `settings.gradle.kts` and to `governance/module-deps.json`, else CI fails.
+3. Update docs/ARCHITECTURE.md in the same PR.
+
+## Installing on the phone
+
+Follow the global memory `f8-adb` (`/root/.serena/memories/global/f8-adb.md`): native Termux adb only, server lane port
+5038 (never 5037), re-probe the wireless endpoint each time, assert the serial, one device command at a time.
+HyperOS needs "Install via USB" enabled in developer options, otherwise install fails with `INSTALL_FAILED_USER_RESTRICTED`.
+
+## Known build output
+
+- "Unable to strip the following libraries ... libpython.so, libffmpeg.so ..." is expected: youtubedl-android ships
+  prebuilt binaries; they are packaged as-is.
