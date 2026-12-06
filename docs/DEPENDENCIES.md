@@ -11,3 +11,5 @@
 | Jetpack Compose（BOM、ui、material3）、`activity-compose`、`lifecycle-*-compose` | 介面 | `:ui`、`:feature-*`、`:app` | View 系統寫同樣的磚塊與動畫要多數倍程式碼 |
 | `androidx.core:core-ktx` | 通知、權限等相容 API | `:app` | 平台 API 的 Kotlin 包裝，避免各處自己寫 |
 | JUnit Jupiter | JVM 單元測試 | 全部（測試） | — |
+| 權限 `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_DATA_SYNC` | 下載在前景服務（型別 `dataSync`）執行，不被系統輕易中止 | `:download` | Android 14 起前景服務必須宣告型別與對應權限；沒有替代方式 |
+| 權限 `POST_NOTIFICATIONS` | 進度、完成、失敗通知（執行期授權由 UI 負責要求） | `:download` | SPEC §6 要求通知；Android 13 起必須宣告 |
