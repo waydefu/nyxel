@@ -11,3 +11,5 @@
 | Jetpack Compose（BOM、ui、material3）、`activity-compose`、`lifecycle-*-compose` | 介面 | `:ui`、`:feature-*`、`:app` | View 系統寫同樣的磚塊與動畫要多數倍程式碼 |
 | `androidx.core:core-ktx` | 通知、權限等相容 API | `:app` | 平台 API 的 Kotlin 包裝，避免各處自己寫 |
 | JUnit Jupiter | JVM 單元測試 | 全部（測試） | — |
+| `androidx.room`（runtime、compiler） | `DownloadStore` 的唯一一張表，兩個分頁需要可觀察的查詢 | `:data` | `SQLiteOpenHelper` 不能直接給 `Flow`，SQL 也沒有編譯期檢查 |
+| KSP（`com.google.devtools.ksp`） | 只給 Room compiler 產生 DAO 程式碼；全專案唯一的程式碼產生 | `:data`（經 `nyxel.android.room`） | Room 2.8 只支援 KSP；KAPT 已淘汰 |
