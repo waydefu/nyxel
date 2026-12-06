@@ -1,7 +1,34 @@
 package io.github.waydefu.nyxel
 
 import android.app.Application
+import androidx.work.Configuration
+import io.github.waydefu.nyxel.core.DownloadController
+import io.github.waydefu.nyxel.core.DownloadStore
+import io.github.waydefu.nyxel.core.MediaEngine
+import io.github.waydefu.nyxel.core.SettingsStore
+import io.github.waydefu.nyxel.feature.share.ShareDependencies
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
-class NyxelApp : Application() {
+class NyxelApp : Application(), Configuration.Provider, ShareDependencies {
     val graph by lazy { AppGraph(this) }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(graph.workerFactory).build()
+
+    override val engine: MediaEngine get() = graph.engine
+    override val settings: SettingsStore get() = graph.settings
+    override val store: DownloadStore get() = graph.store
+    override val controller: DownloadController get() = graph.controller
+
+    override fun onCreate() {
+        super.onCreate()
+        // A process death mid-download leaves Running rows with no work behind them: requeue and restart the queue.
+        scope.launch {
+            runCatching { graph.reconciler.reconcile() }.onFailure { graph.log.error("NyxelApp", "reconcile failed", it) }
+        }
+    }
 }

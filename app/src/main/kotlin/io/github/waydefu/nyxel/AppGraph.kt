@@ -1,10 +1,48 @@
 package io.github.waydefu.nyxel
 
 import android.content.Context
+import androidx.work.WorkManager
+import io.github.waydefu.nyxel.core.AppLog
+import io.github.waydefu.nyxel.core.DownloadStore
 import io.github.waydefu.nyxel.core.MediaEngine
+import io.github.waydefu.nyxel.core.MediaLibrary
+import io.github.waydefu.nyxel.core.SettingsStore
+import io.github.waydefu.nyxel.data.FileAppLog
+import io.github.waydefu.nyxel.data.MediaStoreLibrary
+import io.github.waydefu.nyxel.data.PrefsSettingsStore
+import io.github.waydefu.nyxel.data.RoomDownloadStore
+import io.github.waydefu.nyxel.download.DownloadNotifications
+import io.github.waydefu.nyxel.download.DownloadReconciler
+import io.github.waydefu.nyxel.download.DownloadRunner
+import io.github.waydefu.nyxel.download.DownloadWorkerFactory
+import io.github.waydefu.nyxel.download.WorkManagerDownloadController
+import io.github.waydefu.nyxel.download.activeDownloadWorkNames
 import io.github.waydefu.nyxel.engine.ytdlp.YtDlpEngine
+import java.io.File
 
 /** The only assembly point: every implementation is chosen here (docs/ARCHITECTURE.md §1, no DI framework). */
 class AppGraph(context: Context) {
-    val engine: MediaEngine by lazy { YtDlpEngine(context.applicationContext) }
+    private val app = context.applicationContext
+    private val clock: () -> Long = System::currentTimeMillis
+
+    val engine: MediaEngine by lazy { YtDlpEngine(app) }
+    val store: DownloadStore by lazy { RoomDownloadStore(app) }
+    val settings: SettingsStore by lazy { PrefsSettingsStore(app) }
+    val library: MediaLibrary by lazy { MediaStoreLibrary(app) }
+    val log: AppLog by lazy { FileAppLog(app) }
+    private val notifications by lazy { DownloadNotifications(app) }
+
+    // WorkManager asks NyxelApp for its Configuration on first use, which reads workerFactory below.
+    val controller by lazy { WorkManagerDownloadController(store, WorkManager.getInstance(app), clock) }
+
+    /** Partial downloads live in no-backup storage so a retry resumes and a cache clear does not lose them. */
+    private val runner by lazy {
+        DownloadRunner(engine, store, library, log, { File(app.noBackupFilesDir, "work/${it.value}") }, clock)
+    }
+
+    val workerFactory by lazy { DownloadWorkerFactory({ runner }, store, notifications, controller::pump) }
+
+    val reconciler by lazy {
+        DownloadReconciler(store, { WorkManager.getInstance(app).activeDownloadWorkNames() }, controller::pump)
+    }
 }
