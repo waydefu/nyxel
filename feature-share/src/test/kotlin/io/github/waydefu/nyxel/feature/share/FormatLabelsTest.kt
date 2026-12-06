@@ -19,4 +19,11 @@ class FormatLabelsTest {
         assertEquals("12:34", formatDuration(754))
         assertEquals("1:01:01", formatDuration(3661))
     }
+
+    @Test fun `builds tile descriptions`() {
+        assertEquals("1080p 60fps HDR", FormatChoice.Video(1080, 60, true).spokenLabel())
+        assertEquals("720p", FormatChoice.Video(720, 30, false).spokenLabel())
+        assertEquals("1080p 60fps，約 268 MB，上次使用", tileDescription("1080p 60fps", "約 268 MB", "上次使用"))
+        assertEquals("M4A，約 —", tileDescription("M4A", "約 —", null))
+    }
 }

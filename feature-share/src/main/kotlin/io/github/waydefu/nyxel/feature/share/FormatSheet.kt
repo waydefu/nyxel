@@ -1,6 +1,24 @@
 package io.github.waydefu.nyxel.feature.share
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,12 +72,25 @@ fun FormatSheet(
             is ShareUiState.Menu -> {
                 Header(state.info)
                 state.menu.sections.forEach { section ->
-                    Text(
-                        stringResource(if (section.kind == MediaKind.VIDEO) R.string.share_section_video else R.string.share_section_audio),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(top = 8.dp),
+                    val video = section.kind == MediaKind.VIDEO
+                    SectionTitle(
+                        stringResource(if (video) R.string.share_section_video else R.string.share_section_audio),
+                        stringResource(if (video) R.string.share_section_video_en else R.string.share_section_audio_en),
                     )
-                    section.rows.forEach { FormatRow(it, onPick) }
+                    // Chunked rows, not a lazy grid: the sheet already scrolls.
+                    section.rows.chunked(if (video) 3 else 4).forEach { chunk ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            chunk.forEach { Tile(it, Modifier.weight(1f), onPick) }
+                            repeat((if (video) 3 else 4) - chunk.size) { Box(Modifier.weight(1f)) }
+                        }
+                    }
+                    if (section.rows.any { it.choice == FormatChoice.Audio(AudioPreset.MP3_320) }) {
+                        Text(
+                            stringResource(R.string.share_mp3_320_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NyxelColors.TextMuted,
+                        )
+                    }
                 }
             }
             is ShareUiState.AlreadyDownloaded -> {
@@ -112,50 +143,90 @@ internal fun formatDuration(sec: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
 
+private val TileShape = RoundedCornerShape(12.dp)
+private val MainGradient = Brush.linearGradient(listOf(Color(0xFF4A2BD8), Color(0xFF7E3FEF), Color(0xFFA445D2)))
+
 @Composable
-private fun FormatRow(row: FormatMenu.Row, onPick: (FormatMenu.Row) -> Unit) {
+private fun SectionTitle(zh: String, en: String) = Text(
+    buildAnnotatedString {
+        append(zh)
+        append(' ')
+        withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = NyxelColors.TextMuted)) { append(en) }
+    },
+    style = MaterialTheme.typography.titleMedium,
+    modifier = Modifier.padding(top = 8.dp),
+)
+
+@Composable
+private fun Tile(row: FormatMenu.Row, modifier: Modifier, onPick: (FormatMenu.Row) -> Unit) {
     val choice = row.choice
-    val label = when (choice) {
-        is FormatChoice.Video -> choice.label()
-        is FormatChoice.Audio -> stringResource(choice.preset.labelRes())
+    val main: String
+    val detail: String
+    val name: String
+    val mainSize: Int
+    when (choice) {
+        is FormatChoice.Video -> {
+            main = choice.mainLabel()
+            detail = listOfNotNull(
+                "p",
+                if (choice.fps >= 60) stringResource(R.string.share_badge_60) else null,
+                if (choice.hdr) stringResource(R.string.share_badge_hdr) else null,
+            ).joinToString(" ")
+            name = choice.spokenLabel()
+            mainSize = 22
+        }
+        is FormatChoice.Audio -> {
+            main = stringResource(choice.preset.mainRes())
+            detail = stringResource(choice.preset.detailRes())
+            name = stringResource(choice.preset.labelRes())
+            mainSize = 18
+        }
     }
     val size = formatBytes(row.estimatedBytes)
-    val description = stringResource(R.string.share_row_description, label, size) +
-        if (row.highlighted) stringResource(R.string.share_row_last_used) else ""
-    Column {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .clickable(role = Role.Button) { onPick(row) }
-                .semantics(mergeDescendants = true) { contentDescription = description }
-                .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-            if (choice is FormatChoice.Video && choice.fps >= 60) Badge(stringResource(R.string.share_badge_60))
-            if (choice is FormatChoice.Video && choice.hdr) Badge(stringResource(R.string.share_badge_hdr))
-            Box(Modifier.weight(1f))
-            if (row.highlighted) Text(stringResource(R.string.share_last_used_star), color = NyxelColors.Star)
-            Text(size, color = NyxelColors.TextMuted)
+    val description = tileDescription(
+        name,
+        stringResource(R.string.share_size_about, size),
+        if (row.highlighted) stringResource(R.string.share_last_used) else null,
+    )
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val textColor = if (pressed) Color.White else NyxelColors.Text
+    val mutedColor = if (pressed) Color.White else NyxelColors.TextMuted
+    val border = when {
+        row.highlighted -> Modifier.border(1.5.dp, NyxelColors.RingGradient, TileShape)
+        else -> Modifier.border(1.dp, NyxelColors.PanelBorder, TileShape)
+    }
+    Box(
+        modifier.heightIn(min = 72.dp).height(72.dp)
+            .clip(TileShape)
+            .background(if (pressed) MainGradient else SolidColor(NyxelColors.Panel), TileShape)
+            .then(border)
+            .clickable(interactionSource = source, indication = null, role = Role.Button) { onPick(row) }
+            .semantics(mergeDescendants = true) { contentDescription = description },
+    ) {
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(main, color = textColor, fontSize = mainSize.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(detail, color = mutedColor, fontSize = 11.sp, maxLines = 1)
+            Text(size, color = mutedColor, fontSize = 11.sp, maxLines = 1)
         }
-        if (choice == FormatChoice.Audio(AudioPreset.MP3_320)) {
-            Text(
-                stringResource(R.string.share_mp3_320_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = NyxelColors.TextMuted,
-                modifier = Modifier.padding(horizontal = 8.dp),
-            )
-        }
+        if (row.highlighted) Star(Modifier.align(Alignment.TopEnd).padding(6.dp).size(12.dp))
     }
 }
 
+/** Gold four-point star. */
 @Composable
-private fun Badge(text: String) = Text(
-    text,
-    style = MaterialTheme.typography.labelSmall,
-    color = androidx.compose.ui.graphics.Color.White,
-    modifier = Modifier.background(NyxelColors.MainGradient, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
-)
+private fun Star(modifier: Modifier) = Canvas(modifier) {
+    val c = center
+    val r = size.minDimension / 2
+    val k = r * 0.25f
+    val path = Path().apply {
+        moveTo(c.x, c.y - r)
+        lineTo(c.x + k, c.y - k); lineTo(c.x + r, c.y); lineTo(c.x + k, c.y + k)
+        lineTo(c.x, c.y + r); lineTo(c.x - k, c.y + k); lineTo(c.x - r, c.y); lineTo(c.x - k, c.y - k)
+        close()
+    }
+    drawPath(path, NyxelColors.Star)
+}
 
 private val previewInfo = MediaInfo(
     "id", "示範影片標題", "示範頻道", 754, null,

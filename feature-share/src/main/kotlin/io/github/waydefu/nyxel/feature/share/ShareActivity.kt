@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -27,7 +28,7 @@ class ShareActivity : ComponentActivity() {
         setContent {
             NyxelTheme {
                 val state by vm.state.collectAsStateWithLifecycle()
-                if (state is ShareUiState.Done) finish()
+                LaunchedEffect(state) { if (state is ShareUiState.Done) finish() }
                 ModalBottomSheet(onDismissRequest = { finish() }) {
                     FormatSheet(state, onPick = vm::pick, onDownloadAgain = vm::downloadAgain, onCancel = vm::cancel)
                 }
