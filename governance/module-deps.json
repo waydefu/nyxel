@@ -16,7 +16,8 @@
     ],
     ":download": [
       ":core",
-      ":ui"
+      ":ui",
+      ":testing"
     ],
     ":feature-share": [
       ":core",
