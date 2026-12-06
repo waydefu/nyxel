@@ -1,0 +1,30 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  # Single stable required check. Add Android build/test steps here (or as needs: jobs) in phase 1.
+  final-gate:
+    name: final-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 verified tag
+        with:
+          persist-credentials: false
+      - name: Governance files, labels and doc links
+        run: python3 -I scripts/check_governance.py .
+      - name: Governance check fails closed on a broken repo
+        run: |
+          tmp=$(mktemp -d)
+          cp -r . "$tmp/repo" && rm "$tmp/repo/SECURITY.md"
+          if python3 -I scripts/check_governance.py "$tmp/repo"; then echo "negative control passed unexpectedly"; exit 1; fi
+      - name: Parse workflow, issue forms and dependabot YAML
+        run: |
+          ruby -ryaml -e 'ARGV.each { |p| YAML.safe_load(File.read(p), aliases: false); puts "YAML OK #{p}" }' .github/workflows/*.yml .github/ISSUE_TEMPLATE/*.yml .github/dependabot.yml

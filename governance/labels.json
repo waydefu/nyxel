@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "labels": [
+    {
+      "name": "type:bug",
+      "color": "1d76db",
+      "description": "Confirmed or suspected defect"
+    },
+    {
+      "name": "type:feature",
+      "color": "1d76db",
+      "description": "New behavior or capability"
+    },
+    {
+      "name": "type:research",
+      "color": "1d76db",
+      "description": "Investigate and record evidence"
+    },
+    {
+      "name": "type:refactor",
+      "color": "1d76db",
+      "description": "Behavior-preserving restructuring"
+    },
+    {
+      "name": "type:docs",
+      "color": "1d76db",
+      "description": "Documentation change"
+    },
+    {
+      "name": "type:security",
+      "color": "1d76db",
+      "description": "Non-sensitive security hardening"
+    },
+    {
+      "name": "type:task",
+      "color": "1d76db",
+      "description": "Other actionable work"
+    },
+    {
+      "name": "priority:P0",
+      "color": "b65c26",
+      "description": "Critical blocker or urgent risk"
+    },
+    {
+      "name": "priority:P1",
+      "color": "b65c26",
+      "description": "High priority"
+    },
+    {
+      "name": "priority:P2",
+      "color": "b65c26",
+      "description": "Normal priority"
+    },
+    {
+      "name": "priority:P3",
+      "color": "b65c26",
+      "description": "Deferred or optional"
+    },
+    {
+      "name": "status:ready",
+      "color": "0e8a63",
+      "description": "Ready for implementation"
+    },
+    {
+      "name": "status:in-progress",
+      "color": "0e8a63",
+      "description": "Work in progress"
+    },
+    {
+      "name": "status:blocked",
+      "color": "0e8a63",
+      "description": "Cannot proceed without prerequisite"
+    },
+    {
+      "name": "status:review",
+      "color": "0e8a63",
+      "description": "Ready for review"
+    },
+    {
+      "name": "risk:low",
+      "color": "6e7781",
+      "description": "Limited reversible impact"
+    },
+    {
+      "name": "risk:medium",
+      "color": "6e7781",
+      "description": "Material change or integration risk"
+    },
+    {
+      "name": "risk:high",
+      "color": "6e7781",
+      "description": "High-impact or irreversible risk"
+    },
+    {
+      "name": "area:download",
+      "color": "5319e7",
+      "description": "Download engine, queue, yt-dlp invocation"
+    },
+    {
+      "name": "area:format-picker",
+      "color": "5319e7",
+      "description": "Share dialog and format selection"
+    },
+    {
+      "name": "area:storage",
+      "color": "5319e7",
+      "description": "MediaStore, file naming, folders"
+    },
+    {
+      "name": "area:browser",
+      "color": "5319e7",
+      "description": "In-app browser and login cookies"
+    },
+    {
+      "name": "area:player",
+      "color": "5319e7",
+      "description": "Playback"
+    },
+    {
+      "name": "area:ui-ux",
+      "color": "5319e7",
+      "description": "Visual design and interaction"
+    },
+    {
+      "name": "area:privacy",
+      "color": "5319e7",
+      "description": "Logging, redaction, data handling"
+    },
+    {
+      "name": "area:security",
+      "color": "5319e7",
+      "description": "Non-sensitive security hardening"
+    },
+    {
+      "name": "area:ci",
+      "color": "5319e7",
+      "description": "Build, CI, release"
+    },
+    {
+      "name": "area:governance",
+      "color": "5319e7",
+      "description": "Repository rules and docs"
+    }
+  ]
+}

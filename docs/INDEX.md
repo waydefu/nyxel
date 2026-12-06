@@ -1,0 +1,12 @@
+# Documentation index
+
+| Document | Purpose | Authority |
+|---|---|---|
+| [SPEC.md](SPEC.md) | Product decisions, phases, UI rules, privacy | Maintainer-approved |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, boundaries, stack | Updated with code |
+| [../AGENTS.md](../AGENTS.md) | Rules for agents and contributors | Maintainer |
+| [../SECURITY.md](../SECURITY.md) | Private vulnerability reporting | Maintainer |
+| [../CONTRIBUTING.md](../CONTRIBUTING.md) | Issue → PR workflow | Maintainer |
+| [../governance/labels.json](../governance/labels.json) | Issue label dictionary | Maintainer |
+
+No archived documents yet.

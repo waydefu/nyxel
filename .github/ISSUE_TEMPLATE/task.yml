@@ -1,0 +1,21 @@
+name: Task or feature
+description: Propose a bounded change, feature or research task
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Outcome and reason
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope, non-goals and risks
+      description: Does this change docs/SPEC.md? If so, say which section.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance and evidence
+      description: How will we know it works (device test, unit test, screenshot)?
+    validations:
+      required: true

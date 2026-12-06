@@ -1,0 +1,17 @@
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing material never enters the repo
+*.jks
+*.keystore
+keystore.properties
+
+# Python
+__pycache__/
