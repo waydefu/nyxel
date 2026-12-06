@@ -174,9 +174,9 @@ private fun Tile(row: FormatMenu.Row, modifier: Modifier, onPick: (FormatMenu.Ro
         }
         is FormatChoice.Audio -> {
             main = stringResource(choice.preset.mainRes())
-            detail = stringResource(choice.preset.detailRes())
+            detail = "" // 4 columns are too narrow for "AAC · 302 KB" (seen on device): the title carries the format.
             name = stringResource(choice.preset.labelRes())
-            mainSize = 18
+            mainSize = 16
         }
     }
     val size = formatBytes(row.estimatedBytes)
@@ -204,7 +204,7 @@ private fun Tile(row: FormatMenu.Row, modifier: Modifier, onPick: (FormatMenu.Ro
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
             // Two lines only: three did not fit in the 72dp tile on a real phone (size line clipped).
             Text(main, color = textColor, fontSize = mainSize.sp, lineHeight = mainSize.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text("$detail · $size", color = mutedColor, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1)
+            Text(if (detail.isEmpty()) size else "$detail · $size", color = mutedColor, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1)
         }
         if (row.highlighted) Star(Modifier.align(Alignment.TopEnd).padding(6.dp).size(12.dp))
     }
