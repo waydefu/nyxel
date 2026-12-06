@@ -11,3 +11,9 @@
 | Jetpack Compose（BOM、ui、material3）、`activity-compose`、`lifecycle-*-compose` | 介面 | `:ui`、`:feature-*`、`:app` | View 系統寫同樣的磚塊與動畫要多數倍程式碼 |
 | `androidx.core:core-ktx` | 通知、權限等相容 API | `:app` | 平台 API 的 Kotlin 包裝，避免各處自己寫 |
 | JUnit Jupiter | JVM 單元測試 | 全部（測試） | — |
+
+## 對外開放的元件
+
+| 元件 | 模組 | 說明 |
+|---|---|---|
+| `ShareActivity`（`exported="true"`） | `:feature-share` | 系統分享目標。Intent filter：`android.intent.action.SEND`、category `DEFAULT`、`text/plain`。只讀取分享的文字並以 `SourceUrl.parse` 驗證，非 http(s) 網址一律拒絕（docs/ARCHITECTURE.md §8） |

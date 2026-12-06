@@ -1,0 +1,41 @@
+package io.github.waydefu.nyxel.feature.share
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.lifecycle.viewmodel.initializer
+import io.github.waydefu.nyxel.ui.NyxelTheme
+
+/** The system share target (ACTION_SEND, text/plain). Translucent: only the bottom sheet is visible. */
+class ShareActivity : ComponentActivity() {
+    private val vm: ShareViewModel by viewModels {
+        viewModelFactory {
+            initializer { ShareViewModel(application as ShareDependencies, sharedText(intent)) }
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            NyxelTheme {
+                val state by vm.state.collectAsStateWithLifecycle()
+                if (state is ShareUiState.Done) finish()
+                ModalBottomSheet(onDismissRequest = { finish() }) {
+                    FormatSheet(state, onPick = vm::pick, onDownloadAgain = vm::downloadAgain, onCancel = vm::cancel)
+                }
+            }
+        }
+    }
+
+    private fun sharedText(i: Intent): String =
+        if (i.action != Intent.ACTION_SEND) "" else
+            i.getStringExtra(Intent.EXTRA_TEXT) ?: i.getStringExtra(Intent.EXTRA_SUBJECT) ?: ""
+}
