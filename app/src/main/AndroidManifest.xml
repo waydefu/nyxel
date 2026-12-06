@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Media sites and the yt-dlp release channel only (SPEC §8). -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Exported components are limited to the launcher and (later) the share entry: docs/ARCHITECTURE.md §8. -->
     <application
+        android:name=".NyxelApp"
         android:allowBackup="false"
         android:extractNativeLibs="true"
         android:label="@string/app_name"
