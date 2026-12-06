@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- docs/ARCHITECTURE.md §5: what notifications and the list say for each FailureKind. -->
+<resources>
+    <string name="failure_network">網路中斷，連上後可重試</string>
+    <string name="failure_login_required">這支影片需要登入才能下載</string>
+    <string name="failure_geo_blocked">這支影片在你的地區無法觀看</string>
+    <string name="failure_unavailable">影片已移除或設為私人</string>
+    <string name="failure_unsupported_site">不支援這個網站</string>
+    <string name="failure_drm_protected">受版權保護的內容無法下載</string>
+    <string name="failure_format_gone">這個畫質已無法取得，請重新選擇</string>
+    <string name="failure_rate_limited">網站暫時限制下載，稍後再試</string>
+    <string name="failure_storage_full">手機空間不足</string>
+    <string name="failure_storage_denied">無法寫入儲存空間</string>
+    <string name="failure_postprocess_failed">合併或轉檔失敗</string>
+    <string name="failure_engine_outdated">下載元件需要更新</string>
+    <string name="failure_engine_broken">下載元件異常</string>
+    <string name="failure_unknown">下載失敗（未知原因）</string>
+</resources>
