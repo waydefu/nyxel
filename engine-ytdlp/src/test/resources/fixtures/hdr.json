@@ -1,0 +1,60 @@
+{
+ "id": "hdr1",
+ "title": "HDR clip",
+ "channel": "Chan",
+ "duration": 100,
+ "formats": [
+  {
+   "format_id": "a1",
+   "ext": "webm",
+   "vcodec": "none",
+   "acodec": "opus",
+   "filesize": 1000000
+  },
+  {
+   "format_id": "a2",
+   "ext": "m4a",
+   "vcodec": "none",
+   "acodec": "mp4a.40.2",
+   "filesize": 2000000
+  },
+  {
+   "format_id": "s",
+   "ext": "mp4",
+   "vcodec": "avc1.4d",
+   "acodec": "none",
+   "height": 1080,
+   "fps": 30,
+   "dynamic_range": "SDR",
+   "filesize": 50000000
+  },
+  {
+   "format_id": "h",
+   "ext": "webm",
+   "vcodec": "vp09.02",
+   "acodec": "none",
+   "height": 1080,
+   "fps": 30,
+   "dynamic_range": "HDR10",
+   "filesize_approx": 40000000
+  },
+  {
+   "format_id": "h4",
+   "ext": "webm",
+   "vcodec": "vp09.02",
+   "acodec": "none",
+   "height": 2160,
+   "fps": 60,
+   "dynamic_range": "HDR10",
+   "filesize": 900000000
+  },
+  {
+   "format_id": "n",
+   "ext": "mp4",
+   "vcodec": "avc1.4d",
+   "acodec": "none",
+   "height": 720,
+   "fps": null
+  }
+ ]
+}

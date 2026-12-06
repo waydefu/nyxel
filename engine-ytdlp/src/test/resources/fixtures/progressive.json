@@ -1,0 +1,26 @@
+{
+ "id": "prog1",
+ "title": "Progressive",
+ "uploader": null,
+ "duration": 10.4,
+ "formats": [
+  {
+   "format_id": "18",
+   "ext": "mp4",
+   "vcodec": "avc1.42",
+   "acodec": "mp4a.40.2",
+   "height": 360,
+   "fps": 30,
+   "filesize": 3000000
+  },
+  {
+   "format_id": "22",
+   "ext": "mp4",
+   "vcodec": "avc1.64",
+   "acodec": "mp4a.40.2",
+   "height": 720,
+   "fps": 30,
+   "filesize": null
+  }
+ ]
+}
