@@ -1,0 +1,134 @@
+package io.github.waydefu.nyxel.feature.library
+
+import io.github.waydefu.nyxel.core.*
+import io.github.waydefu.nyxel.testing.InMemoryDownloadStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+private fun prog(speed: Long?, stage: Stage = Stage.DOWNLOADING, f: Float? = 0.5f) =
+    EngineEvent.Progress(stage, f, 50, 100, speed, null)
+
+private fun rec(id: String, state: DownloadState, at: Long = 0) = DownloadRecord(
+    DownloadId(id), SourceUrl.parse("https://example.com/$id")!!, FormatChoice.Video(1080, 30, false),
+    MediaSnapshot(id, "T$id", null, null, null, null), state, at,
+)
+
+private class Lib(var result: Outcome<Unit> = Outcome.Ok(Unit)) : MediaLibrary {
+    val deleted = mutableListOf<SavedMedia>()
+    override suspend fun publish(file: java.io.File, meta: PublishMeta): Outcome<SavedMedia> = error("unused")
+    override suspend fun delete(media: SavedMedia): Outcome<Unit> { deleted += media; return result }
+}
+
+private class Ctl : DownloadController {
+    val calls = mutableListOf<String>()
+    override suspend fun enqueue(request: DownloadRequest, media: MediaSnapshot): DownloadId = error("unused")
+    override suspend fun retry(id: DownloadId) { calls += "retry ${id.value}" }
+    override suspend fun cancel(id: DownloadId) { calls += "cancel ${id.value}" }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LibraryTest {
+    private val saved = SavedMedia("content://m/1", "a.mp4", 10)
+    private val fail = Failure(FailureKind.NETWORK, null, true)
+    private val lib = Lib()
+    private val ctl = Ctl()
+
+    @BeforeEach fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    @AfterEach fun tearDown() = Dispatchers.resetMain()
+
+    private fun vm(store: InMemoryDownloadStore) = LibraryViewModel(object : LibraryDependencies {
+        override val store = store
+        override val controller = ctl
+        override val library = lib
+    }).also { it.state.onEach { }.launchIn(kotlinx.coroutines.CoroutineScope(Dispatchers.Main)) }
+
+    @Test fun buildPutsFailedAfterActiveAndSumsSpeed() {
+        val s = buildLibraryState(
+            active = listOf(
+                rec("a", DownloadState.Running(prog(1_000))), rec("b", DownloadState.Running(prog(null))),
+                rec("c", DownloadState.Queued), rec("d", DownloadState.Waiting), rec("e", DownloadState.Paused),
+            ),
+            failed = listOf(rec("f", DownloadState.Failed(fail))),
+            completed = listOf(rec("g", DownloadState.Completed(saved))),
+        )
+        assertEquals(listOf("a", "b", "c", "d", "e", "f"), s.downloading.map { it.id.value })
+        assertEquals(listOf("g"), s.completed.map { it.id.value })
+        assertEquals(1_000L, s.totalSpeedBps)
+        assertEquals(2, s.runningCount)
+        assertEquals(3, s.waitingCount)
+    }
+
+    @Test fun viewModelMergesStoreFlowsFailedNewestLast() = runTest {
+        val store = InMemoryDownloadStore(listOf(
+            rec("old", DownloadState.Failed(fail), at = 1), rec("new", DownloadState.Failed(fail), at = 2),
+            rec("q", DownloadState.Queued, at = 3),
+        ))
+        assertEquals(listOf("q", "new", "old"), vm(store).state.value.downloading.map { it.id.value })
+    }
+
+    @Test fun retryAndCancelDelegate() = runTest {
+        val v = vm(InMemoryDownloadStore())
+        v.onEvent(LibraryEvent.Retry(DownloadId("x")))
+        v.onEvent(LibraryEvent.Cancel(DownloadId("y")))
+        assertEquals(listOf("retry x", "cancel y"), ctl.calls)
+    }
+
+    @Test fun deleteWithFileOkDeletesRecord() = runTest {
+        val store = InMemoryDownloadStore(listOf(rec("a", DownloadState.Completed(saved))))
+        val v = vm(store)
+        v.onEvent(LibraryEvent.Delete(DownloadId("a"), alsoFile = true))
+        assertEquals(listOf(saved), lib.deleted)
+        assertTrue(store.all.isEmpty())
+    }
+
+    @Test fun deleteWithFileErrKeepsRecordAndShowsError() = runTest {
+        lib.result = Outcome.Err(Failure(FailureKind.STORAGE_DENIED, null, false))
+        val store = InMemoryDownloadStore(listOf(rec("a", DownloadState.Completed(saved))))
+        val v = vm(store)
+        v.onEvent(LibraryEvent.Delete(DownloadId("a"), alsoFile = true))
+        assertEquals(1, store.all.size)
+        assertEquals(FailureKind.STORAGE_DENIED, v.state.value.deleteError)
+        v.onEvent(LibraryEvent.DismissError)
+        assertNull(v.state.value.deleteError)
+    }
+
+    @Test fun deleteWithoutFileLeavesFile() = runTest {
+        val store = InMemoryDownloadStore(listOf(rec("a", DownloadState.Completed(saved))))
+        vm(store).onEvent(LibraryEvent.Delete(DownloadId("a"), alsoFile = false))
+        assertTrue(lib.deleted.isEmpty())
+        assertTrue(store.all.isEmpty())
+    }
+
+    @Test fun speedFormatting() {
+        assertEquals("—", formatSpeed(0))
+        assertEquals("3.4 MB/s", formatSpeed(3_565_158))
+        assertEquals("512 B/s", formatSpeed(512))
+        assertEquals("1.5 KB", formatBytes(1536))
+    }
+
+    @Test fun stageText() {
+        assertEquals(R.string.stage_downloading, stageStringRes(DownloadState.Running(null)))
+        assertEquals(R.string.stage_merging, stageStringRes(DownloadState.Running(prog(1, Stage.MERGING))))
+        assertEquals(R.string.stage_converting, stageStringRes(DownloadState.Running(prog(1, Stage.CONVERTING))))
+        assertEquals(R.string.stage_embedding, stageStringRes(DownloadState.Running(prog(1, Stage.EMBEDDING))))
+        assertEquals(R.string.stage_waiting, stageStringRes(DownloadState.Waiting))
+        assertEquals(R.string.stage_queued, stageStringRes(DownloadState.Queued))
+        assertEquals(R.string.stage_paused, stageStringRes(DownloadState.Paused))
+    }
+
+    @Test fun ringFractionRules() {
+        assertEquals(0f, ringFraction(DownloadState.Queued))
+        assertEquals(0.5f, ringFraction(DownloadState.Running(prog(1, f = 0.5f))))
+        assertEquals(0.5f, ringFraction(DownloadState.Running(prog(1, f = null))))
+    }
+}
