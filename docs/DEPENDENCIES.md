@@ -15,3 +15,9 @@
 | KSP（`com.google.devtools.ksp`） | 只給 Room compiler 產生 DAO 程式碼；全專案唯一的程式碼產生 | `:data`（經 `nyxel.android.room`） | Room 2.8 只支援 KSP；KAPT 已淘汰 |
 | 權限 `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_DATA_SYNC` | 下載在前景服務（型別 `dataSync`）執行，不被系統輕易中止 | `:download` | Android 14 起前景服務必須宣告型別與對應權限；沒有替代方式 |
 | 權限 `POST_NOTIFICATIONS` | 進度、完成、失敗通知（執行期授權由 UI 負責要求） | `:download` | SPEC §6 要求通知；Android 13 起必須宣告 |
+
+## 對外開放的元件
+
+| 元件 | 模組 | 說明 |
+|---|---|---|
+| `ShareActivity`（`exported="true"`） | `:feature-share` | 系統分享目標。Intent filter：`android.intent.action.SEND`、category `DEFAULT`、`text/plain`。只讀取分享的文字並以 `SourceUrl.parse` 驗證，非 http(s) 網址一律拒絕（docs/ARCHITECTURE.md §8） |

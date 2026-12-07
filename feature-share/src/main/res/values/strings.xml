@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_target_label">夜影 Nyxel</string>
+    <string name="share_audio_best">最佳音質（Opus）</string>
+    <string name="share_audio_m4a">M4A（AAC）</string>
+    <string name="share_audio_mp3_320">MP3 320</string>
+    <string name="share_audio_mp3_128">MP3 128</string>
+    <string name="share_badge_60">60</string>
+    <string name="share_badge_hdr">HDR</string>
+    <string name="share_mp3_320_note">來源多為 128–160 kbps，MP3 320 不會提升音質。</string>
+    <string name="share_last_used_star">★</string>
+    <string name="share_invalid">這段文字裡找不到可用的網址。</string>
+    <string name="share_loading_description">正在讀取影片資訊</string>
+    <string name="share_already_title">已經下載過了</string>
+    <string name="share_already_body">這支影片之前下載過。要再下載一份嗎？</string>
+    <string name="share_already_again">再下載一份</string>
+    <string name="share_already_cancel">取消</string>
+    <string name="share_section_video">影片</string>
+    <string name="share_section_video_en">Video</string>
+    <string name="share_section_audio">音樂</string>
+    <string name="share_section_audio_en">Music</string>
+    <string name="share_tile_opus">Opus</string>
+    <string name="share_tile_m4a">M4A</string>
+    <string name="share_tile_320">MP3 320</string>
+    <string name="share_tile_128">MP3 128</string>
+    <string name="share_size_about">約 %1$s</string>
+    <string name="share_last_used">上次使用</string>
+</resources>
