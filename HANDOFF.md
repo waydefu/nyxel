@@ -2,24 +2,32 @@
 
 下個會話從這裡接手。本檔只記「現在在哪、下一步做什麼」；規則看 [AGENTS.md](AGENTS.md)，產品決策看 [docs/SPEC.md](docs/SPEC.md)。內容過時就改本檔，不另開新檔。
 
-## 現況：第 1 期進行中
+## 現況：第 1 期程式碼完成，等實機驗收
 
-- `main` 已合併：scaffold、yt-dlp 引擎（探測、下載、App 內更新）、core 狀態機與 ports、`:download`（WorkManager 佇列、通知）、`:data`（Room、設定、MediaStore、本機紀錄）、分享入口與格式視窗（#12）、主畫面清單（#14）、`:app` 接線（app-wiring PR）、啟動圖示、nyxel-build 技能。
+- `main` 已合併：scaffold、yt-dlp 引擎（探測、下載、App 內更新）、core 狀態機與 ports、`:download`（WorkManager 佇列、通知）、`:data`（Room、設定、MediaStore、本機紀錄）、分享入口與格式視窗（#12）、主畫面清單（#14）、`:app` 接線（#17）、設定頁（#18：每週自動更新 yt-dlp、手動更新、紀錄匯出）、縮圖（#19）、字型 Cormorant Garamond（#20）、CI 閘門（#21：lint warnings-as-errors、manifest allowlist、CodeQL、DEPENDENCIES.md 一致性）、啟動圖示、nyxel-build 技能。
+- HANDOFF 原列的第 1 期程式工作 1–5 都已合併；只剩實機驗收。
 - 實機上整條流程已跑通一次（2026-12-07）：YouTube App 分享 → 格式視窗 → 點 240 → 背景下載 → 完成通知 → 主畫面「已完成」分頁出現該項。結果已寫進 [docs/DEVICE_CHECKLIST.md](docs/DEVICE_CHECKLIST.md) §紀錄。
-- 沒有開著的 PR。遠端還留著已合併的 `phase1/share-ui`、`phase1/library`、`phase1/app-wiring` 分支，可以刪。
+- 遠端還留著已合併的 `phase1/share-ui`、`phase1/library`、`phase1/app-wiring` 分支，可以刪（等維護者決定）。
 
 ## 實機驗收還差什麼
 
-已通過：E1–E4、S1–S3。部分：D2（只測影片）、Q4（只看到完成通知）。其餘（E5–E7、D1、D3、S4、Q1–Q3、L1–L4）都還沒測。第 1 期驗收條件是「YouTube 影片、音樂各一支成功」：音樂（MP3，E6）還沒測，這是最優先的一項。
+已通過：E1–E4、S1–S3。部分：D2（只測影片）、Q4（只看到完成通知）。還沒測：E5–E8、D1、D3、S4–S5、Q1–Q3、L1–L5、U1。
 
-## 第 1 期剩下的工作
+- 第 1 期驗收條件是「YouTube 影片、音樂各一支成功」：音樂（MP3，E6）是最優先的一項。
+- 新功能各自的項目：設定頁 E2／E8／D3、縮圖 S5／L5、字型 U1。
+- U1 要特別看中文：App 沒有內附中文襯線字，中文靠系統 serif 字（Noto Serif CJK）遞補；若實機上中文變成黑體或缺字，再決定是否內附 Noto Serif TC（約 +10 MB）。
+- 全部跑完、寫回 §紀錄 → 第 1 期驗收 → 才進第 2 期。
 
-1. 設定頁 `:feature-settings`：每週自動更新 yt-dlp、手動更新按鈕、紀錄匯出（FileProvider 分享 zip）。
-2. 縮圖：格式視窗與清單目前是佔位框（`FormatSheet.kt` 的 `Header`）。
-3. `:ui` 的字型。
-4. lint 設成 warnings-as-errors。
-5. CI 補：manifest 權限／元件 allowlist、CodeQL、`docs/DEPENDENCIES.md` 與 `libs.versions.toml` 的一致性檢查。
-6. 實機驗收清單全部跑完、寫回結果 → 第 1 期驗收 → 才進第 2 期。
+## 不在第 1 期、刻意沒做
+
+- SPEC §8 的當機回報提示（下次開啟時詢問是否匯出）：不在原第 1 期清單，留到第 2 期。
+
+## CI 備忘
+
+- `final-gate` = `checks` + `codeql` 都成功。`checks` 跑治理、模組相依、`scripts/check_dependencies.py`（DEPENDENCIES.md 第 5 欄 ↔ `libs.versions.toml`）、Gradle `test assemble lint`、`scripts/check_manifest.py`（release 合併後的 manifest ↔ `governance/manifest-allowlist.json`），每個檢查都附一個故意失敗的反向測試。
+- lint 失敗時，CI 會把各模組的 `build/reports/lint-results-*.txt` 印在 log 裡。
+- `codeql` 會檢查 SARIF：每個 `*/src/main/**/*.kt` 都必須有被抽取，否則失敗（避免 Kotlin 沒被分析卻顯示綠燈）。
+- 新增權限或匯出元件（含函式庫合併進來的）會讓 manifest 檢查失敗：更新 allowlist，PR 標題註明。
 
 ## 做法備忘
 
