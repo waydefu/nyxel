@@ -2,19 +2,23 @@ package io.github.waydefu.nyxel
 
 import android.app.Application
 import androidx.work.Configuration
+import androidx.work.WorkManager
+import io.github.waydefu.nyxel.core.AppLog
 import io.github.waydefu.nyxel.core.DownloadController
 import io.github.waydefu.nyxel.core.DownloadStore
 import io.github.waydefu.nyxel.core.MediaEngine
 import io.github.waydefu.nyxel.core.MediaLibrary
 import io.github.waydefu.nyxel.core.SettingsStore
+import io.github.waydefu.nyxel.download.EngineUpdates
 import io.github.waydefu.nyxel.feature.library.LibraryDependencies
+import io.github.waydefu.nyxel.feature.settings.SettingsDependencies
 import io.github.waydefu.nyxel.feature.share.ShareDependencies
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-class NyxelApp : Application(), Configuration.Provider, ShareDependencies, LibraryDependencies {
+class NyxelApp : Application(), Configuration.Provider, ShareDependencies, LibraryDependencies, SettingsDependencies {
     val graph by lazy { AppGraph(this) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -26,6 +30,7 @@ class NyxelApp : Application(), Configuration.Provider, ShareDependencies, Libra
     override val store: DownloadStore get() = graph.store
     override val controller: DownloadController get() = graph.controller
     override val library: MediaLibrary get() = graph.library
+    override val log: AppLog get() = graph.log
 
     override fun onCreate() {
         super.onCreate()
@@ -33,5 +38,7 @@ class NyxelApp : Application(), Configuration.Provider, ShareDependencies, Libra
         scope.launch {
             runCatching { graph.reconciler.reconcile() }.onFailure { graph.log.error("NyxelApp", "reconcile failed", it) }
         }
+        runCatching { EngineUpdates.schedule(WorkManager.getInstance(this)) }
+            .onFailure { graph.log.error("NyxelApp", "weekly engine update not scheduled", it) }
     }
 }

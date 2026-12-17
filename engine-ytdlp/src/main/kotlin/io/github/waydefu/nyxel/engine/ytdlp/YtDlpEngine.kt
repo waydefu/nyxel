@@ -16,6 +16,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
@@ -24,6 +26,8 @@ import kotlin.coroutines.cancellation.CancellationException
 
 class YtDlpEngine(context: Context) : MediaEngine {
     private val runner = YtDlpRunner(context)
+    // The weekly worker and the settings button may update at the same time; the library rewrites one directory.
+    private val updateLock = Mutex()
 
     override suspend fun probe(url: SourceUrl, auth: AuthContext): Outcome<MediaInfo> = try {
         val r = runner.run(YtDlpArgs.probeArgs(url, auth))
@@ -64,10 +68,12 @@ class YtDlpEngine(context: Context) : MediaEngine {
 
     override suspend fun version(): Outcome<String> = guard { runner.version() }
 
-    override suspend fun update(): Outcome<EngineUpdate> = guard {
-        val from = runCatching { runner.version() }.getOrNull()
-        val changed = runner.updateStable()
-        EngineUpdate(from = from, to = runner.version(), changed = changed)
+    override suspend fun update(): Outcome<EngineUpdate> = updateLock.withLock {
+        guard {
+            val from = runCatching { runner.version() }.getOrNull()
+            val changed = runner.updateStable()
+            EngineUpdate(from = from, to = runner.version(), changed = changed)
+        }
     }
 
     private inline fun <T> guard(block: () -> T): Outcome<T> = try {
