@@ -30,7 +30,10 @@ class ShareActivity : ComponentActivity() {
                 val state by vm.state.collectAsStateWithLifecycle()
                 LaunchedEffect(state) { if (state is ShareUiState.Done) finish() }
                 ModalBottomSheet(onDismissRequest = { finish() }) {
-                    FormatSheet(state, onPick = vm::pick, onDownloadAgain = vm::downloadAgain, onCancel = vm::cancel)
+                    FormatSheet(
+                        state, onPick = vm::pick, onDownloadAgain = vm::downloadAgain, onCancel = vm::cancel,
+                        thumbnail = (application as ShareDependencies).thumbnails::fromUrl,
+                    )
                 }
             }
         }

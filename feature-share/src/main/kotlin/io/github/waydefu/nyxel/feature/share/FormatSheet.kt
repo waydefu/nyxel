@@ -50,6 +50,7 @@ import io.github.waydefu.nyxel.core.MediaKind
 import io.github.waydefu.nyxel.core.VideoOption
 import io.github.waydefu.nyxel.ui.NyxelColors
 import io.github.waydefu.nyxel.ui.NyxelTheme
+import io.github.waydefu.nyxel.ui.Thumbnail
 import io.github.waydefu.nyxel.ui.messageRes
 
 /** Stateless sheet content (docs/ARCHITECTURE.md §6). */
@@ -60,17 +61,18 @@ fun FormatSheet(
     onDownloadAgain: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    thumbnail: suspend (url: String) -> ByteArray? = { null },
 ) {
     Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (state) {
             ShareUiState.Loading -> {
-                Header(null)
+                Header(null, thumbnail)
                 Text(stringResource(R.string.share_loading_description), color = NyxelColors.TextMuted)
             }
             ShareUiState.Invalid -> Message(stringResource(R.string.share_invalid))
             is ShareUiState.Error -> Message(stringResource(state.kind.messageRes()))
             is ShareUiState.Menu -> {
-                Header(state.info)
+                Header(state.info, thumbnail)
                 state.menu.sections.forEach { section ->
                     val video = section.kind == MediaKind.VIDEO
                     SectionTitle(
@@ -114,13 +116,10 @@ fun FormatSheet(
 private fun Message(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(vertical = 16.dp))
 
 @Composable
-private fun Header(info: MediaInfo?) {
+private fun Header(info: MediaInfo?, thumbnail: suspend (String) -> ByteArray?) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Thumbnail loading is pending: no image library yet, so a placeholder box stays (info.thumbnailUrl unused).
-        Box(
-            Modifier.size(width = 112.dp, height = 63.dp).background(NyxelColors.PanelRaised, RoundedCornerShape(8.dp))
-                .semantics { contentDescription = "" },
-        )
+        val url = info?.thumbnailUrl
+        Thumbnail(url, { url?.let { thumbnail(it) } }, Modifier.size(width = 112.dp, height = 63.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (info == null) {
                 repeat(2) { Box(Modifier.fillMaxWidth(if (it == 0) 0.9f else 0.5f).heightIn(min = 14.dp).background(NyxelColors.PanelRaised, RoundedCornerShape(4.dp))) }

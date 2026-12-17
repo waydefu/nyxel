@@ -9,6 +9,7 @@ import io.github.waydefu.nyxel.core.DownloadStore
 import io.github.waydefu.nyxel.core.MediaEngine
 import io.github.waydefu.nyxel.core.MediaLibrary
 import io.github.waydefu.nyxel.core.SettingsStore
+import io.github.waydefu.nyxel.core.Thumbnails
 import io.github.waydefu.nyxel.download.EngineUpdates
 import io.github.waydefu.nyxel.feature.library.LibraryDependencies
 import io.github.waydefu.nyxel.feature.settings.SettingsDependencies
@@ -31,6 +32,7 @@ class NyxelApp : Application(), Configuration.Provider, ShareDependencies, Libra
     override val controller: DownloadController get() = graph.controller
     override val library: MediaLibrary get() = graph.library
     override val log: AppLog get() = graph.log
+    override val thumbnails: Thumbnails get() = graph.thumbnails
 
     override fun onCreate() {
         super.onCreate()

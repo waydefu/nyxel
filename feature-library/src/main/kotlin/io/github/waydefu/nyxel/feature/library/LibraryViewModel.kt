@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.waydefu.nyxel.core.DownloadId
+import io.github.waydefu.nyxel.core.DownloadRecord
 import io.github.waydefu.nyxel.core.DownloadState
 import io.github.waydefu.nyxel.core.FailureKind
 import io.github.waydefu.nyxel.core.Outcome
@@ -30,6 +31,12 @@ class LibraryViewModel(private val deps: LibraryDependencies) : ViewModel() {
             is LibraryEvent.Delete -> viewModelScope.launch { delete(event.id, event.alsoFile) }
             LibraryEvent.DismissError -> deleteError.value = null
         }
+    }
+
+    /** Saved files use the system thumbnail (offline); otherwise, or when it has none (audio), the site's. */
+    suspend fun thumbnail(rec: DownloadRecord): ByteArray? {
+        val saved = (rec.state as? DownloadState.Completed)?.media
+        return saved?.let { deps.thumbnails.fromMedia(it.contentUri) } ?: rec.media.thumbnailUrl?.let { deps.thumbnails.fromUrl(it) }
     }
 
     private suspend fun delete(id: DownloadId, alsoFile: Boolean) {
