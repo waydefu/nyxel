@@ -25,7 +25,8 @@
     ],
     ":feature-library": [
       ":core",
-      ":ui"
+      ":ui",
+      ":testing"
     ],
     ":feature-settings": [
       ":core",

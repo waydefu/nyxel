@@ -1,0 +1,69 @@
+package io.github.waydefu.nyxel.feature.library
+
+import io.github.waydefu.nyxel.core.DownloadRecord
+import io.github.waydefu.nyxel.core.DownloadState
+import io.github.waydefu.nyxel.core.DownloadId
+import io.github.waydefu.nyxel.core.FailureKind
+import io.github.waydefu.nyxel.core.MediaKind
+import io.github.waydefu.nyxel.core.Stage
+
+data class LibraryUiState(
+    /** Active records (oldest first) followed by failed ones (newest first). */
+    val downloading: List<DownloadRecord> = emptyList(),
+    val completed: List<DownloadRecord> = emptyList(),
+    val totalSpeedBps: Long = 0,
+    val runningCount: Int = 0,
+    /** Queued, Waiting and Paused. */
+    val waitingCount: Int = 0,
+    /** Set when deleting the file failed; the record is kept. */
+    val deleteError: FailureKind? = null,
+)
+
+sealed interface LibraryEvent {
+    data class Retry(val id: DownloadId) : LibraryEvent
+    data class Cancel(val id: DownloadId) : LibraryEvent
+    data class Delete(val id: DownloadId, val alsoFile: Boolean) : LibraryEvent
+    data object DismissError : LibraryEvent
+}
+
+fun buildLibraryState(
+    active: List<DownloadRecord>,
+    failed: List<DownloadRecord>,
+    completed: List<DownloadRecord>,
+    deleteError: FailureKind? = null,
+): LibraryUiState {
+    val running = active.mapNotNull { (it.state as? DownloadState.Running) }
+    return LibraryUiState(
+        downloading = active + failed,
+        completed = completed,
+        totalSpeedBps = running.sumOf { it.progress?.speedBps ?: 0L },
+        runningCount = running.size,
+        waitingCount = active.count {
+            it.state == DownloadState.Queued || it.state == DownloadState.Waiting || it.state == DownloadState.Paused
+        },
+        deleteError = deleteError,
+    )
+}
+
+/** Ring fill 0..1; null fraction falls back to bytes, anything unknown is empty. */
+fun ringFraction(state: DownloadState): Float {
+    val p = (state as? DownloadState.Running)?.progress ?: return 0f
+    val f = p.fraction ?: p.bytesTotal?.takeIf { it > 0 }?.let { (p.bytesDone ?: 0L).toFloat() / it }
+    return (f ?: 0f).coerceIn(0f, 1f)
+}
+
+fun DownloadRecord.mimeHint(): String = if (kind == MediaKind.AUDIO) "audio/*" else "video/*"
+
+internal fun stageStringRes(state: DownloadState): Int = when (state) {
+    DownloadState.Queued -> R.string.stage_queued
+    DownloadState.Waiting -> R.string.stage_waiting
+    DownloadState.Paused -> R.string.stage_paused
+    DownloadState.Publishing -> R.string.stage_publishing
+    is DownloadState.Running -> when (state.progress?.stage) {
+        Stage.MERGING -> R.string.stage_merging
+        Stage.CONVERTING -> R.string.stage_converting
+        Stage.EMBEDDING -> R.string.stage_embedding
+        Stage.DOWNLOADING, null -> R.string.stage_downloading
+    }
+    is DownloadState.Failed, is DownloadState.Completed, DownloadState.Cancelled -> R.string.stage_downloading
+}

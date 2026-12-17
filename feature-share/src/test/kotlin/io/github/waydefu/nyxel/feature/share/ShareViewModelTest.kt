@@ -45,6 +45,7 @@ class ShareViewModelTest {
         override val store = object : DownloadStore {
             override fun observeActive(): Flow<List<DownloadRecord>> = emptyFlow()
             override fun observeCompleted(): Flow<List<DownloadRecord>> = emptyFlow()
+            override fun observeFailed(): Flow<List<DownloadRecord>> = emptyFlow()
             override suspend fun get(id: DownloadId): DownloadRecord? = null
             override suspend fun insert(record: DownloadRecord) {}
             override suspend fun transition(id: DownloadId, event: DownloadEvent): DownloadState? = null

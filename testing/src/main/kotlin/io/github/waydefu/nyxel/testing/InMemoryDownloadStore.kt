@@ -20,6 +20,9 @@ class InMemoryDownloadStore(initial: List<DownloadRecord> = emptyList()) : Downl
     override fun observeCompleted(): Flow<List<DownloadRecord>> =
         records.map { l -> l.filter { it.state is DownloadState.Completed } }
 
+    override fun observeFailed(): Flow<List<DownloadRecord>> =
+        records.map { l -> l.filter { it.state is DownloadState.Failed }.sortedByDescending { it.createdAtMs } }
+
     override suspend fun get(id: DownloadId) = records.value.firstOrNull { it.id == id }
     override suspend fun insert(record: DownloadRecord) { records.value = records.value + record }
 

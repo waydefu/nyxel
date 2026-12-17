@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_downloading">下載中</string>
+    <string name="tab_completed">已完成</string>
+    <string name="total_speed">總速度</string>
+    <string name="count_running">下載中 %1$d</string>
+    <string name="count_waiting">暫停／等待 %1$d</string>
+    <string name="stage_downloading">下載中</string>
+    <string name="stage_merging">合併中</string>
+    <string name="stage_converting">轉檔中</string>
+    <string name="stage_embedding">嵌入中</string>
+    <string name="stage_waiting">等待中</string>
+    <string name="stage_queued">排隊中</string>
+    <string name="stage_paused">已暫停</string>
+    <string name="stage_publishing">儲存中</string>
+    <string name="retry">重試</string>
+    <string name="retry_cd">重試：%1$s</string>
+    <string name="cancel">取消</string>
+    <string name="cancel_cd">取消下載：%1$s</string>
+    <string name="remove">移除</string>
+    <string name="remove_cd">移除：%1$s</string>
+    <string name="open_cd">開啟：%1$s</string>
+    <string name="progress_cd">%1$s，進度 %2$d%%</string>
+    <string name="delete_title">刪除這個項目？</string>
+    <string name="delete_also_file">一併刪除檔案</string>
+    <string name="delete_confirm">刪除</string>
+    <string name="dialog_cancel">取消</string>
+    <string name="delete_error">無法刪除檔案，項目已保留。</string>
+    <string name="dismiss">知道了</string>
+    <string name="empty_downloading">還沒有下載。從其他 App 分享影片網址到夜影即可開始。</string>
+    <string name="empty_completed">還沒有完成的下載。</string>
+    <string name="unknown_size">—</string>
+</resources>

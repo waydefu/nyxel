@@ -31,6 +31,9 @@ internal abstract class DownloadDao {
     @Query("SELECT * FROM downloads WHERE state = 'COMPLETED' ORDER BY createdAtMs DESC")
     abstract fun observeCompleted(): Flow<List<DownloadRow>>
 
+    @Query("SELECT * FROM downloads WHERE state = 'FAILED' ORDER BY createdAtMs DESC")
+    abstract fun observeFailed(): Flow<List<DownloadRow>>
+
     @Query("SELECT * FROM downloads WHERE id = :id")
     abstract suspend fun find(id: String): DownloadRow?
 
@@ -76,6 +79,8 @@ class RoomDownloadStore(context: Context) : DownloadStore {
         }
 
     override fun observeCompleted(): Flow<List<DownloadRecord>> = dao.observeCompleted().map { rows -> rows.mapNotNull { it.toRecord() } }
+
+    override fun observeFailed(): Flow<List<DownloadRecord>> = dao.observeFailed().map { rows -> rows.mapNotNull { it.toRecord() } }
 
     override suspend fun get(id: DownloadId): DownloadRecord? = dao.find(id.value)?.toRecord()?.let { r ->
         if (r.state is DownloadState.Running) r.copy(state = DownloadState.Running(progress.value[r.id])) else r
