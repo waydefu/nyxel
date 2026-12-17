@@ -75,7 +75,10 @@ class MainActivity : ComponentActivity() {
                         Screen.LIBRARY -> Column(Modifier.safeDrawingPadding()) {
                             TopBar(onSettings = { screen = Screen.SETTINGS })
                             val library by libraryVm.state.collectAsStateWithLifecycle()
-                            LibraryScreen(library, libraryVm::onEvent, onOpen = ::open, modifier = Modifier.weight(1f))
+                            LibraryScreen(
+                                library, libraryVm::onEvent, onOpen = ::open, modifier = Modifier.weight(1f),
+                                thumbnail = libraryVm::thumbnail,
+                            )
                         }
                         Screen.SETTINGS -> {
                             BackHandler { screen = Screen.LIBRARY }

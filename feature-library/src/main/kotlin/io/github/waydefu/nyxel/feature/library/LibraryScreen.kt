@@ -53,6 +53,7 @@ import io.github.waydefu.nyxel.core.DownloadRecord
 import io.github.waydefu.nyxel.core.DownloadState
 import io.github.waydefu.nyxel.ui.NyxelColors
 import io.github.waydefu.nyxel.ui.NyxelTheme
+import io.github.waydefu.nyxel.ui.Thumbnail
 import io.github.waydefu.nyxel.ui.messageRes
 
 private val MinTouch = 44.dp
@@ -63,6 +64,7 @@ fun LibraryScreen(
     onEvent: (LibraryEvent) -> Unit,
     onOpen: (contentUri: String, mimeHint: String?) -> Unit,
     modifier: Modifier = Modifier,
+    thumbnail: suspend (DownloadRecord) -> ByteArray? = { null },
 ) {
     var tab by rememberSaveable { mutableStateOf(0) }
     var pendingDelete by remember { mutableStateOf<DownloadRecord?>(null) }
@@ -86,7 +88,7 @@ fun LibraryScreen(
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(list, key = { it.id.value }) { rec ->
-                    ItemRow(rec, onEvent, onOpen, onLongPress = { pendingDelete = rec })
+                    ItemRow(rec, onEvent, onOpen, thumbnail, onLongPress = { pendingDelete = rec })
                 }
             }
         }
@@ -153,6 +155,7 @@ private fun ItemRow(
     rec: DownloadRecord,
     onEvent: (LibraryEvent) -> Unit,
     onOpen: (String, String?) -> Unit,
+    thumbnail: suspend (DownloadRecord) -> ByteArray?,
     onLongPress: () -> Unit,
 ) {
     val st = rec.state
@@ -171,6 +174,9 @@ private fun ItemRow(
     ) {
         if (done == null && st !is DownloadState.Failed) {
             Ring(ringFraction(st), paused = st == DownloadState.Paused, title)
+        } else {
+            // Key on "saved or not": a completed item switches from the site's thumbnail to the saved file's.
+            Thumbnail(rec.id.value to (done != null), { thumbnail(rec) }, Modifier.size(width = 80.dp, height = 45.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(title, color = NyxelColors.Text, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)

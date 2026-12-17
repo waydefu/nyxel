@@ -8,6 +8,8 @@ import io.github.waydefu.nyxel.core.DownloadStore
 import io.github.waydefu.nyxel.core.MediaEngine
 import io.github.waydefu.nyxel.core.MediaLibrary
 import io.github.waydefu.nyxel.core.SettingsStore
+import io.github.waydefu.nyxel.core.Thumbnails
+import io.github.waydefu.nyxel.data.DeviceThumbnails
 import io.github.waydefu.nyxel.data.FileAppLog
 import io.github.waydefu.nyxel.data.MediaStoreLibrary
 import io.github.waydefu.nyxel.data.PrefsSettingsStore
@@ -32,6 +34,7 @@ class AppGraph(context: Context) {
     val settings: SettingsStore by lazy { PrefsSettingsStore(app) }
     val library: MediaLibrary by lazy { MediaStoreLibrary(app) }
     val log: AppLog by lazy { FileAppLog(app) }
+    val thumbnails: Thumbnails by lazy { DeviceThumbnails(app, log) }
     private val notifications by lazy { DownloadNotifications(app) }
 
     // WorkManager asks NyxelApp for its Configuration on first use, which reads workerFactory below.
