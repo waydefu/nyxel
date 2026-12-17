@@ -38,7 +38,12 @@ Checks that need no Gradle (fast, run them before pushing):
 ```bash
 python3 -I scripts/check_governance.py .
 python3 -I scripts/check_module_deps.py .
+python3 -I scripts/check_dependencies.py .   # docs/DEPENDENCIES.md vs gradle/libs.versions.toml
 ```
+
+After `:app:assembleRelease`, CI also checks the merged release manifest against `governance/manifest-allowlist.json`:
+`python3 -I scripts/check_manifest.py . <path to merged release AndroidManifest.xml>`. Lint treats warnings as errors and
+prints every issue to stdout.
 
 ## Adding a module
 

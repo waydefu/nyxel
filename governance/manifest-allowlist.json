@@ -1,0 +1,20 @@
+{
+  "_comment": "Permissions and exported components of the shipped (release) app. docs/ARCHITECTURE.md §8; checked by scripts/check_manifest.py in CI. Only MainActivity and ShareActivity may be exported without a permission.",
+  "permissions": {
+    "android.permission.INTERNET": "media sites and the yt-dlp release channel (SPEC §8)",
+    "android.permission.FOREGROUND_SERVICE": "downloads run as a dataSync foreground service (:download)",
+    "android.permission.FOREGROUND_SERVICE_DATA_SYNC": "type of that foreground service (Android 14+)",
+    "android.permission.POST_NOTIFICATIONS": "progress, completed and failed notifications (SPEC §6)",
+    "android.permission.ACCESS_NETWORK_STATE": "WorkManager: network constraints of downloads and the weekly update",
+    "android.permission.WAKE_LOCK": "WorkManager: keeps the CPU awake while a worker runs",
+    "android.permission.RECEIVE_BOOT_COMPLETED": "WorkManager: reschedules pending work after a reboot",
+    "io.github.waydefu.nyxel.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": "androidx.core: signature permission guarding its own non-exported dynamic receivers"
+  },
+  "exported": {
+    "io.github.waydefu.nyxel.MainActivity": {"permission": null, "why": "launcher"},
+    "io.github.waydefu.nyxel.feature.share.ShareActivity": {"permission": null, "why": "share target; docs/DEPENDENCIES.md"},
+    "androidx.work.impl.background.systemjob.SystemJobService": {"permission": "android.permission.BIND_JOB_SERVICE", "why": "WorkManager; only the system can bind"},
+    "androidx.work.impl.diagnostics.DiagnosticsReceiver": {"permission": "android.permission.DUMP", "why": "WorkManager diagnostics; DUMP is held by the shell/system only"},
+    "androidx.profileinstaller.ProfileInstallReceiver": {"permission": "android.permission.DUMP", "why": "baseline profile installer; DUMP is held by the shell/system only"}
+  }
+}
