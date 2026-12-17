@@ -14,12 +14,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    // docs/ARCHITECTURE.md §8: warnings are errors, no baseline. Issues go to stdout so CI logs show them.
+    // docs/ARCHITECTURE.md §8: warnings are errors, no baseline. CI prints the text reports when lint fails.
     lint {
         warningsAsErrors = true
         abortOnError = true
         textReport = true
-        textOutput = file("stdout")
+        textOutput = layout.buildDirectory.file("reports/lint-results.txt").get().asFile
     }
     testOptions {
         unitTests.isReturnDefaultValues = true

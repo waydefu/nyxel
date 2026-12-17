@@ -55,6 +55,9 @@ jobs:
       - name: JVM tests, debug and unsigned release builds, lint (warnings are errors)
         # --continue: report every module's test and lint failures in one run, not just the first.
         run: ./gradlew --console=plain --continue test assembleDebug assembleRelease lint
+      - name: Lint findings (all modules)
+        if: failure()
+        run: find . -path '*/build/reports/lint-results.txt' -size +0 -print -exec cat {} \;
       - name: Release manifest permissions and exported components (governance/manifest-allowlist.json)
         run: |
           manifest=$(find app/build/intermediates -path '*merged_manifest*' -path '*release*' -name AndroidManifest.xml | sort | head -n 1)
