@@ -3,15 +3,17 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 3 * * 1" # weekly CodeQL run on main even without pushes
 permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # Single stable required check: governance, module boundaries, then the Android build, JVM tests and lint.
-  final-gate:
-    name: final-gate
+  # Governance, module boundaries, documented dependencies, then the Android builds, JVM tests, lint and the manifest.
+  checks:
+    name: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -36,11 +38,106 @@ jobs:
           cp -r . "$tmp/repo"
           echo 'dependencies { implementation(project(":data")) }' >> "$tmp/repo/feature-share/build.gradle.kts"
           if python3 -I scripts/check_module_deps.py "$tmp/repo"; then echo "negative control passed unexpectedly"; exit 1; fi
+      - name: Libraries documented (docs/DEPENDENCIES.md vs gradle/libs.versions.toml)
+        run: python3 -I scripts/check_dependencies.py .
+      - name: Dependency check fails closed on an undocumented library
+        run: |
+          tmp=$(mktemp -d)
+          cp -r . "$tmp/repo"
+          sed -i 's/^\[libraries\]$/[libraries]\nundocumented = { module = "com.example:x", version = "1.0" }/' "$tmp/repo/gradle/libs.versions.toml"
+          if python3 -I scripts/check_dependencies.py "$tmp/repo"; then echo "negative control passed unexpectedly"; exit 1; fi
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
       # Validates the Gradle wrapper checksum and caches dependencies.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - name: JVM tests, debug build, lint
-        run: ./gradlew --console=plain test assembleDebug lint
+      - name: JVM tests, debug and unsigned release builds, lint (warnings are errors)
+        # --continue: report every module's test and lint failures in one run, not just the first.
+        run: ./gradlew --console=plain --continue test assembleDebug assembleRelease lint
+      - name: Lint findings (all modules)
+        if: failure()
+        run: find . -path '*/build/reports/lint-results-*.txt' -size +0 -print -exec cat {} \;
+      - name: Release manifest permissions and exported components (governance/manifest-allowlist.json)
+        run: |
+          manifest=$(find app/build/intermediates -path '*merged_manifest*' -path '*release*' -name AndroidManifest.xml | sort | head -n 1)
+          test -n "$manifest" || { echo "merged release manifest not found"; exit 1; }
+          echo "checking $manifest"
+          python3 -I scripts/check_manifest.py . "$manifest"
+      - name: Manifest check fails closed on an extra permission
+        run: |
+          manifest=$(find app/build/intermediates -path '*merged_manifest*' -path '*release*' -name AndroidManifest.xml | sort | head -n 1)
+          tmp=$(mktemp -d)
+          mkdir -p "$tmp/repo/governance"
+          python3 -I -c 'import json,sys; a=json.load(open(sys.argv[1])); a["permissions"].pop("android.permission.INTERNET"); json.dump(a, open(sys.argv[2], "w"))' governance/manifest-allowlist.json "$tmp/repo/governance/manifest-allowlist.json"
+          if python3 -I scripts/check_manifest.py "$tmp/repo" "$manifest"; then echo "negative control passed unexpectedly"; exit 1; fi
+
+  # CodeQL for Java/Kotlin, manual build mode (docs/ARCHITECTURE.md §8).
+  codeql:
+    name: codeql
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write # upload the analysis to code scanning; nothing else is written
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 verified tag
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: java-kotlin
+          build-mode: manual
+      # Every compiler run must be seen by the extractor: no build cache, no daemons, Kotlin compiled in-process.
+      - name: Build for analysis
+        run: ./gradlew --console=plain --no-daemon --no-build-cache --rerun-tasks -Pkotlin.compiler.execution.strategy=in-process assembleDebug
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:java-kotlin"
+          output: codeql-results
+      # A database without our Kotlin sources would still "pass" (for example a Kotlin version the extractor skips).
+      - name: CodeQL extracted the Kotlin sources
+        run: |
+          python3 -I - codeql-results <<'PY'
+          import json, pathlib, sys
+          kt = set()
+          for sarif in pathlib.Path(sys.argv[1]).glob("*.sarif"):
+              for run in json.loads(sarif.read_text())["runs"]:
+                  for inv in run.get("invocations", []):
+                      for n in inv.get("toolExecutionNotifications", []):
+                          if n.get("descriptor", {}).get("id") != "java/diagnostics/successfully-extracted-files":
+                              continue
+                          for loc in n.get("locations", []):
+                              uri = loc.get("physicalLocation", {}).get("artifactLocation", {}).get("uri", "")
+                              if uri.endswith(".kt"):
+                                  kt.add(uri)
+          expected = {str(p) for p in pathlib.Path(".").glob("*/src/main/**/*.kt")}
+          missing = sorted(expected - kt)
+          print(f"Kotlin files extracted: {len(kt)}; main sources: {len(expected)}; missing: {len(missing)}")
+          for m in missing:
+              print("not extracted:", m)
+          sys.exit(1 if missing or not expected else 0)
+          PY
+
+  # The single stable required check. `always()` so a failed or cancelled dependency fails this job instead of skipping it.
+  final-gate:
+    name: final-gate
+    if: always()
+    needs: [checks, codeql]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: All checks passed
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          CODEQL: ${{ needs.codeql.result }}
+        run: |
+          echo "checks=$CHECKS codeql=$CODEQL"
+          test "$CHECKS" = success && test "$CODEQL" = success

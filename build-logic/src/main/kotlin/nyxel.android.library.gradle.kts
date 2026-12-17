@@ -14,6 +14,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // docs/ARCHITECTURE.md §8: warnings are errors, no baseline. AGP 9 always writes build/reports/lint-results-*.txt;
+    // CI prints them when lint fails.
+    lint {
+        warningsAsErrors = true
+        abortOnError = true
+    }
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.all { it.useJUnitPlatform() }

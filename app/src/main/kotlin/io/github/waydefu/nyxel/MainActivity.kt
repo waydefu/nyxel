@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -35,6 +34,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
             .getOrNull() ?: "?"
 
     private fun open(contentUri: String, mimeHint: String?) {
-        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(contentUri), mimeHint ?: "*/*")
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(contentUri.toUri(), mimeHint ?: "*/*")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         runCatching { startActivity(intent) }.onFailure { app.log.error("MainActivity", "no app to open media", it) }
     }

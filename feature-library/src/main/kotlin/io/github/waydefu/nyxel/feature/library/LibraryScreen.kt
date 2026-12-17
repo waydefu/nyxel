@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
@@ -66,7 +67,7 @@ fun LibraryScreen(
     modifier: Modifier = Modifier,
     thumbnail: suspend (DownloadRecord) -> ByteArray? = { null },
 ) {
-    var tab by rememberSaveable { mutableStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     var pendingDelete by remember { mutableStateOf<DownloadRecord?>(null) }
 
     Column(modifier.fillMaxSize().background(NyxelColors.Background).padding(16.dp)) {

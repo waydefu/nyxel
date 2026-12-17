@@ -5,7 +5,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
@@ -39,7 +39,7 @@ private val scheme = darkColorScheme(
 
 @Composable
 fun NyxelTheme(content: @Composable () -> Unit) {
-    val res = LocalContext.current.resources
+    val res = LocalResources.current // configuration-aware, unlike LocalContext.current.resources (lint)
     val typography = remember(res) { Typography().withFamily(NyxelFonts.family(res)) }
     // MaterialTheme also provides typography.bodyLarge as LocalTextStyle, so unstyled Text gets the family too.
     MaterialTheme(colorScheme = scheme, typography = typography, content = content)
