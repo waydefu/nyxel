@@ -1,40 +1,64 @@
 package io.github.waydefu.nyxel
 
 import android.Manifest
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.waydefu.nyxel.feature.library.LibraryScreen
 import io.github.waydefu.nyxel.feature.library.LibraryViewModel
-import io.github.waydefu.nyxel.feature.settings.EngineSection
 import io.github.waydefu.nyxel.feature.settings.EngineViewModel
+import io.github.waydefu.nyxel.feature.settings.LogExportViewModel
+import io.github.waydefu.nyxel.feature.settings.SettingsScreen
+import io.github.waydefu.nyxel.ui.NyxelColors
 import io.github.waydefu.nyxel.ui.NyxelTheme
+import java.io.File
+
+/** Two screens, switched with `when` and BackHandler (docs/ARCHITECTURE.md §9: no navigation library). */
+private enum class Screen { LIBRARY, SETTINGS }
 
 class MainActivity : ComponentActivity() {
-    private val engineVm: EngineViewModel by viewModels {
-        viewModelFactory { initializer { EngineViewModel((application as NyxelApp).graph.engine) } }
-    }
+    private val app get() = application as NyxelApp
+
+    private val engineVm: EngineViewModel by viewModels { viewModelFactory { initializer { EngineViewModel(app.engine) } } }
+    private val exportVm: LogExportViewModel by viewModels { viewModelFactory { initializer { LogExportViewModel(app.log) } } }
+    private val libraryVm: LibraryViewModel by viewModels { LibraryViewModel.factory(application as NyxelApp) }
 
     // Download progress and results are notifications (SPEC §6); without the grant downloads still run, silently.
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-
-    private val libraryVm: LibraryViewModel by viewModels { LibraryViewModel.factory(application as NyxelApp) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,24 +66,64 @@ class MainActivity : ComponentActivity() {
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+        val version = appVersion()
         setContent {
             NyxelTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    // shortcut: engine section sits under the list until the settings screen exists.
-                    val library by libraryVm.state.collectAsStateWithLifecycle()
-                    val engine by engineVm.state.collectAsStateWithLifecycle()
-                    Column(Modifier.safeDrawingPadding()) {
-                        LibraryScreen(library, libraryVm::onEvent, onOpen = ::open, modifier = Modifier.weight(1f))
-                        EngineSection(engine, onUpdate = engineVm::update)
+                    var screen by rememberSaveable { mutableStateOf(Screen.LIBRARY) }
+                    when (screen) {
+                        Screen.LIBRARY -> Column(Modifier.safeDrawingPadding()) {
+                            TopBar(onSettings = { screen = Screen.SETTINGS })
+                            val library by libraryVm.state.collectAsStateWithLifecycle()
+                            LibraryScreen(library, libraryVm::onEvent, onOpen = ::open, modifier = Modifier.weight(1f))
+                        }
+                        Screen.SETTINGS -> {
+                            BackHandler { screen = Screen.LIBRARY }
+                            val engine by engineVm.state.collectAsStateWithLifecycle()
+                            val export by exportVm.state.collectAsStateWithLifecycle()
+                            SettingsScreen(
+                                engine, engineVm::update,
+                                export, exportVm::export, onShare = ::shareLog, onShared = exportVm::consumed,
+                                appVersion = version,
+                                onBack = { screen = Screen.LIBRARY },
+                                modifier = Modifier.safeDrawingPadding(),
+                            )
+                        }
                     }
                 }
             }
         }
     }
 
+    private fun appVersion(): String =
+        runCatching { packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0)).versionName }
+            .getOrNull() ?: "?"
+
     private fun open(contentUri: String, mimeHint: String?) {
         val intent = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(contentUri), mimeHint ?: "*/*")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        runCatching { startActivity(intent) }.onFailure { (application as NyxelApp).graph.log.error("MainActivity", "no app to open media", it) }
+        runCatching { startActivity(intent) }.onFailure { app.log.error("MainActivity", "no app to open media", it) }
+    }
+
+    /** SPEC §8: the user chooses where the log goes; the zip is readable only through this one-time grant. */
+    private fun shareLog(zip: File) {
+        runCatching {
+            val uri = FileProvider.getUriForFile(this, "$packageName.files", zip)
+            val send = Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = ClipData.newRawUri(zip.name, uri) // carries the grant through the chooser
+            startActivity(Intent.createChooser(send, getString(R.string.share_log_title)))
+        }.onFailure { app.log.error("MainActivity", "log share failed", it) }
+    }
+}
+
+@Composable
+private fun TopBar(onSettings: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        val cd = stringResource(R.string.open_settings_cd)
+        TextButton(onSettings, Modifier.heightIn(min = 48.dp).semantics { contentDescription = cd }) {
+            Text(stringResource(R.string.open_settings), color = NyxelColors.TextMuted)
+        }
     }
 }

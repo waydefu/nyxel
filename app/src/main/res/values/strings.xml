@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">夜影</string>
+    <string name="open_settings">設定</string>
+    <string name="open_settings_cd">開啟設定</string>
+    <string name="share_log_title">分享除錯紀錄</string>
 </resources>

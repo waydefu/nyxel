@@ -1,6 +1,7 @@
 package io.github.waydefu.nyxel
 
 import android.content.Context
+import androidx.work.DelegatingWorkerFactory
 import androidx.work.WorkManager
 import io.github.waydefu.nyxel.core.AppLog
 import io.github.waydefu.nyxel.core.DownloadStore
@@ -15,6 +16,7 @@ import io.github.waydefu.nyxel.download.DownloadNotifications
 import io.github.waydefu.nyxel.download.DownloadReconciler
 import io.github.waydefu.nyxel.download.DownloadRunner
 import io.github.waydefu.nyxel.download.DownloadWorkerFactory
+import io.github.waydefu.nyxel.download.EngineUpdateWorkerFactory
 import io.github.waydefu.nyxel.download.WorkManagerDownloadController
 import io.github.waydefu.nyxel.download.activeDownloadWorkNames
 import io.github.waydefu.nyxel.engine.ytdlp.YtDlpEngine
@@ -42,7 +44,12 @@ class AppGraph(context: Context) {
 
     // `{ controller.pump() }`, not `controller::pump`: a bound reference reads `controller` now, and creating it calls
     // WorkManager.getInstance, which asks NyxelApp for this factory again (init cycle, StackOverflowError on device).
-    val workerFactory by lazy { DownloadWorkerFactory({ runner }, store, notifications) { controller.pump() } }
+    val workerFactory by lazy {
+        DelegatingWorkerFactory().apply {
+            addFactory(DownloadWorkerFactory({ runner }, store, notifications) { controller.pump() })
+            addFactory(EngineUpdateWorkerFactory({ engine }, log))
+        }
+    }
 
     val reconciler by lazy {
         DownloadReconciler(store, { WorkManager.getInstance(app).activeDownloadWorkNames() }) { controller.pump() }

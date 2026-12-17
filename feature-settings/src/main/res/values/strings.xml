@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">設定</string>
+    <string name="settings_title_en">Settings</string>
+    <string name="settings_back">返回</string>
+    <string name="settings_back_cd">返回下載清單</string>
+    <string name="engine_title">下載元件</string>
+    <string name="engine_title_en">Engine</string>
+    <string name="engine_version">yt-dlp 版本：%1$s</string>
+    <string name="engine_version_loading">讀取中…</string>
+    <string name="engine_version_unknown">—</string>
+    <string name="engine_update">更新 yt-dlp</string>
+    <string name="engine_weekly">每週在連網且電量充足時自動檢查並更新一次。</string>
+    <string name="log_title">除錯紀錄</string>
+    <string name="log_title_en">Debug log</string>
+    <string name="log_description">紀錄只存在這支手機，保留最近 3 天；網址只留網域，不含 Cookie。匯出後由你決定分享給誰。</string>
+    <string name="log_export">匯出除錯紀錄</string>
+    <string name="log_export_failed">無法匯出紀錄，請稍後再試。</string>
+    <string name="about_title">關於</string>
+    <string name="about_title_en">About</string>
+    <string name="about_version">夜影 Nyxel %1$s</string>
+</resources>
