@@ -38,6 +38,7 @@ When a change contradicts SPEC.md, stop and ask; do not silently change the prod
 
 | Task | Start here | Check |
 |---|---|---|
+| Picking up work | HANDOFF.md | update it before ending a session |
 | Product behavior, UI decisions | docs/SPEC.md | maintainer review |
 | Code structure, modules | docs/ARCHITECTURE.md, governance/module-deps.json | CI `final-gate` |
 | Libraries | gradle/libs.versions.toml, docs/DEPENDENCIES.md | CI `final-gate` |
