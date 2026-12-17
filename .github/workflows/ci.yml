@@ -57,7 +57,7 @@ jobs:
         run: ./gradlew --console=plain --continue test assembleDebug assembleRelease lint
       - name: Lint findings (all modules)
         if: failure()
-        run: find . -path '*/build/reports/lint-results.txt' -size +0 -print -exec cat {} \;
+        run: find . -path '*/build/reports/lint-results-*.txt' -size +0 -print -exec cat {} \;
       - name: Release manifest permissions and exported components (governance/manifest-allowlist.json)
         run: |
           manifest=$(find app/build/intermediates -path '*merged_manifest*' -path '*release*' -name AndroidManifest.xml | sort | head -n 1)
@@ -101,6 +101,30 @@ jobs:
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: "/language:java-kotlin"
+          output: codeql-results
+      # A database without our Kotlin sources would still "pass" (for example a Kotlin version the extractor skips).
+      - name: CodeQL extracted the Kotlin sources
+        run: |
+          python3 -I - codeql-results <<'PY'
+          import json, pathlib, sys
+          kt = set()
+          for sarif in pathlib.Path(sys.argv[1]).glob("*.sarif"):
+              for run in json.loads(sarif.read_text())["runs"]:
+                  for inv in run.get("invocations", []):
+                      for n in inv.get("toolExecutionNotifications", []):
+                          if n.get("descriptor", {}).get("id") != "java/diagnostics/successfully-extracted-files":
+                              continue
+                          for loc in n.get("locations", []):
+                              uri = loc.get("physicalLocation", {}).get("artifactLocation", {}).get("uri", "")
+                              if uri.endswith(".kt"):
+                                  kt.add(uri)
+          expected = {str(p) for p in pathlib.Path(".").glob("*/src/main/**/*.kt")}
+          missing = sorted(expected - kt)
+          print(f"Kotlin files extracted: {len(kt)}; main sources: {len(expected)}; missing: {len(missing)}")
+          for m in missing:
+              print("not extracted:", m)
+          sys.exit(1 if missing or not expected else 0)
+          PY
 
   # The single stable required check. `always()` so a failed or cancelled dependency fails this job instead of skipping it.
   final-gate:
