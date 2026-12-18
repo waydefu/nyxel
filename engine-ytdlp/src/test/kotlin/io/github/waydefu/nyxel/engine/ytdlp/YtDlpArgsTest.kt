@@ -22,6 +22,21 @@ class YtDlpArgsTest {
             listOf("-J", "--no-playlist", "--cookies", "/c.txt", url.value),
             YtDlpArgs.probeArgs(url, AuthContext.CookieFile("/c.txt")),
         )
+        assertEquals(
+            listOf("-J", "--no-playlist", "--no-js-runtimes", url.value),
+            YtDlpArgs.probeArgs(url, AuthContext.None, useJsRuntime = false),
+        )
+        assertEquals(
+            listOf("-J", "--no-playlist", "--no-js-runtimes", "--cookies", "/c.txt", url.value),
+            YtDlpArgs.probeArgs(url, AuthContext.CookieFile("/c.txt"), useJsRuntime = false),
+        )
+    }
+
+    @Test fun downloadWithInfoJsonReplacesUrl() {
+        val info = File("/tmp/cache/abc.json")
+        val a = YtDlpArgs.buildArgs(DownloadRequest(url, FormatChoice.Audio(AudioPreset.BEST_OPUS)), dir, info)
+        assertEquals(listOf("--load-info-json", info.absolutePath), a.takeLast(2))
+        assertTrue(url.value !in a)
     }
 
     @Test fun commonPart() {

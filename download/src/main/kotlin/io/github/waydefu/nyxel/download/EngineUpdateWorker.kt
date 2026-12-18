@@ -20,10 +20,12 @@ import java.util.concurrent.TimeUnit
 object EngineUpdates {
     const val WORK_NAME = "engine-update-weekly"
     const val MAX_ATTEMPTS = 3
+    const val INITIAL_DELAY_MINUTES = 2L
 
-    /** Idempotent (KEEP): call on every start; the first run happens soon after install, then weekly. */
+    /** Idempotent (KEEP): call on every start; brief initial delay avoids contending with the first share probe. */
     fun schedule(work: WorkManager) {
         val request = PeriodicWorkRequestBuilder<EngineUpdateWorker>(7, TimeUnit.DAYS)
+            .setInitialDelay(INITIAL_DELAY_MINUTES, TimeUnit.MINUTES)
             .setConstraints(
                 Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build(),
             )

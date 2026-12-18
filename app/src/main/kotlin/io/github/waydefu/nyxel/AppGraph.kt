@@ -29,7 +29,9 @@ class AppGraph(context: Context) {
     private val app = context.applicationContext
     private val clock: () -> Long = System::currentTimeMillis
 
-    val engine: MediaEngine by lazy { YtDlpEngine(app) }
+    private val ytDlpEngine by lazy { YtDlpEngine(app) }
+    val engine: MediaEngine get() = ytDlpEngine
+    suspend fun warmUpEngine() = ytDlpEngine.warmUp()
     val store: DownloadStore by lazy { RoomDownloadStore(app) }
     val settings: SettingsStore by lazy { PrefsSettingsStore(app) }
     val library: MediaLibrary by lazy { MediaStoreLibrary(app) }

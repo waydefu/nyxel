@@ -9,60 +9,101 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 
 internal class RunResult(val exitCode: Int, val out: String, val err: String)
 
-/** The single place that calls youtubedl-android. Nothing from the library leaves this file. */
-internal class YtDlpRunner(context: Context) {
-    private val app = context.applicationContext
-    private val initLock = Mutex()
-    @Volatile private var ready = false
+internal interface CommandRunner {
+    suspend fun warmUp()
+    suspend fun version(): String
+    suspend fun updateStable(): Boolean
+    suspend fun run(
+        args: List<String>,
+        processId: String? = null,
+        needsFfmpeg: Boolean = false,
+        onLine: ((String) -> Unit)? = null,
+    ): RunResult
+    fun cancel(processId: String)
+}
 
-    /** First call unpacks the bundled Python/ffmpeg (seconds), so it runs on IO and only once. */
-    private suspend fun ensureInit() {
-        if (ready) return
-        initLock.withLock {
-            if (ready) return
-            withContext(Dispatchers.IO) {
-                YoutubeDL.getInstance().init(app)
-                FFmpeg.getInstance().init(app)
-            }
-            ready = true
+/** The single place that calls youtubedl-android. Nothing from the library leaves this file. */
+internal class YtDlpRunner(context: Context) : CommandRunner {
+    private val app = context.applicationContext
+    private val cacheDir = File(app.cacheDir, "yt-dlp")
+    private val ytDlpInitLock = Mutex()
+    private val ffmpegInitLock = Mutex()
+    @Volatile private var ytDlpReady = false
+    @Volatile private var ffmpegReady = false
+
+    /** First call unpacks bundled Python/yt-dlp (seconds), so it runs on IO and only once. */
+    private suspend fun ensureYtDlpInit() {
+        if (ytDlpReady) return
+        ytDlpInitLock.withLock {
+            if (ytDlpReady) return
+            withContext(Dispatchers.IO) { YoutubeDL.getInstance().init(app) }
+            ytDlpReady = true
         }
     }
 
-    suspend fun version(): String = withContext(Dispatchers.IO) {
-        ensureInit()
+    /** FFmpeg is only needed for downloads/remuxing; keep its 35 MB first-run extraction off the probe path. */
+    private suspend fun ensureFfmpegInit() {
+        if (ffmpegReady) return
+        ffmpegInitLock.withLock {
+            if (ffmpegReady) return
+            withContext(Dispatchers.IO) { FFmpeg.getInstance().init(app) }
+            ffmpegReady = true
+        }
+    }
+
+    override suspend fun warmUp() = ensureYtDlpInit()
+
+    override suspend fun version(): String = withContext(Dispatchers.IO) {
+        ensureYtDlpInit()
         YoutubeDL.getInstance().execute(YoutubeDLRequest(emptyList()).addOption("--version")).out.trim()
     }
 
     /** @return true when a new binary was installed, false when already up to date. */
-    suspend fun updateStable(): Boolean = withContext(Dispatchers.IO) {
-        ensureInit()
+    override suspend fun updateStable(): Boolean = withContext(Dispatchers.IO) {
+        ensureYtDlpInit()
         YoutubeDL.getInstance().updateYoutubeDL(app, YoutubeDL.UpdateChannel.STABLE) == YoutubeDL.UpdateStatus.DONE
     }
 
     /**
-     * Runs yt-dlp with [args] (URL included). A failing yt-dlp comes back as a [RunResult] with exitCode != 0 and its
-     * stderr, not as an exception: the library throws YoutubeDLException(stderr) on exit > 0 and keeps no exit code.
-     * Throws [CancellationException] when [cancel] killed the process. [onLine] runs on the reader thread for every stdout line.
+     * Runs yt-dlp with [args] (URL or `--load-info-json` included). A failing yt-dlp comes back as a [RunResult] with
+     * exitCode != 0 and its stderr, not as an exception: the library throws YoutubeDLException(stderr) on exit > 0 and
+     * keeps no exit code. Throws [CancellationException] when [cancel] killed the process. When [onLine] is null, no
+     * progress callback is attached so large single-line JSON output skips per-line regex matching in the library.
      */
-    suspend fun run(args: List<String>, processId: String? = null, onLine: (String) -> Unit = {}): RunResult =
-        withContext(Dispatchers.IO) {
-            ensureInit()
-            try {
-                val r = YoutubeDL.getInstance().execute(YoutubeDLRequest(emptyList()).addCommands(args), processId) { _, _, line -> onLine(line) }
-                RunResult(r.exitCode, r.out, r.err)
-            } catch (e: YoutubeDL.CanceledException) {
-                throw CancellationException("yt-dlp process cancelled")
-            } catch (e: YoutubeDLException) {
-                RunResult(1, "", e.message.orEmpty())
+    override suspend fun run(
+        args: List<String>,
+        processId: String?,
+        needsFfmpeg: Boolean,
+        onLine: ((String) -> Unit)?,
+    ): RunResult = withContext(Dispatchers.IO) {
+        ensureYtDlpInit()
+        if (needsFfmpeg) ensureFfmpegInit()
+        cacheDir.mkdirs()
+        // Explicitly set --cache-dir via addOption so youtubedl-android does not force --no-cache-dir.
+        val request = YoutubeDLRequest(emptyList())
+            .addOption("--cache-dir", cacheDir.absolutePath)
+            .addCommands(args)
+        try {
+            val r = if (onLine == null) {
+                YoutubeDL.getInstance().execute(request, processId)
+            } else {
+                YoutubeDL.getInstance().execute(request, processId) { _, _, line -> onLine(line) }
             }
+            RunResult(r.exitCode, r.out, r.err)
+        } catch (e: YoutubeDL.CanceledException) {
+            throw CancellationException("yt-dlp process cancelled")
+        } catch (e: YoutubeDLException) {
+            RunResult(1, "", e.message.orEmpty())
         }
+    }
 
     /** Kills the process started with [processId]; the blocked [run] then throws [CancellationException]. */
-    fun cancel(processId: String) {
+    override fun cancel(processId: String) {
         YoutubeDL.getInstance().destroyProcessById(processId)
     }
 }
