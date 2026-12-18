@@ -1,4 +1,4 @@
-# 交接（2026-12-17）
+# 交接（2026-12-18）
 
 下個會話從這裡接手。本檔只記「現在在哪、下一步做什麼」；規則看 [AGENTS.md](AGENTS.md)，產品決策看 [docs/SPEC.md](docs/SPEC.md)。內容過時就改本檔，不另開新檔。
 
@@ -7,6 +7,7 @@
 - `main` 已合併：scaffold、yt-dlp 引擎（探測、下載、App 內更新）、core 狀態機與 ports、`:download`（WorkManager 佇列、通知）、`:data`（Room、設定、MediaStore、本機紀錄）、分享入口與格式視窗（#12）、主畫面清單（#14）、`:app` 接線（#17）、設定頁（#18：每週自動更新 yt-dlp、手動更新、紀錄匯出）、縮圖（#19）、字型 Cormorant Garamond（#20）、CI 閘門（#21：lint warnings-as-errors、manifest allowlist、CodeQL、DEPENDENCIES.md 一致性）、啟動圖示、nyxel-build 技能。
 - HANDOFF 原列的第 1 期程式工作 1–5 都已合併；只剩實機驗收。
 - 實機上整條流程已跑通一次（2026-12-07）：YouTube App 分享 → 格式視窗 → 點 240 → 背景下載 → 完成通知 → 主畫面「已完成」分頁出現該項。結果已寫進 [docs/DEVICE_CHECKLIST.md](docs/DEVICE_CHECKLIST.md) §紀錄。
+- 發布：[v0.1.0](https://github.com/waydefu/nyxel/releases/tag/v0.1.0)（pre-release，2026-12-18）由 `release.yml` 在推 tag 時編譯、用正式金鑰簽章並發布（#24）；CI 每次也會留一份 debug APK（#23，14 天）。流程與金鑰保管見 `.claude/skills/nyxel-build/SKILL.md` §Releasing。維護者手機已改裝這個正式簽章版（先移除了 debug 版，App 內資料已清空）；之後的實機驗收用正式版做，下一版調高 `versionCode`／`versionName` 後可直接覆蓋更新。
 - 遠端還留著已合併的 `phase1/share-ui`、`phase1/library`、`phase1/app-wiring` 分支，可以刪（等維護者決定）。
 
 ## 實機驗收還差什麼
