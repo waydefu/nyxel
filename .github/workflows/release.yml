@@ -20,6 +20,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 verified tag
         with:
           persist-credentials: false
+          fetch-depth: 0 # the next step checks the tag's commit is on main
+      - name: Tag is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "tag commit is not on main"; exit 1; }
       - name: Tag matches versionName
         env:
           TAG: ${{ github.ref_name }}
@@ -47,9 +50,9 @@ jobs:
           NYXEL_KEYSTORE_PASSWORD: ${{ secrets.NYXEL_KEYSTORE_PASSWORD }}
         run: |
           export NYXEL_KEYSTORE_FILE="$RUNNER_TEMP/nyxel-release.p12"
+          trap 'rm -f "$NYXEL_KEYSTORE_FILE"' EXIT # also when the build fails
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$NYXEL_KEYSTORE_FILE"
           ./gradlew --console=plain --no-daemon :app:assembleRelease
-          rm -f "$NYXEL_KEYSTORE_FILE"
       - name: Verify signature
         run: |
           apk=app/build/outputs/apk/release/app-release.apk
