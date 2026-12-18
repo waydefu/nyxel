@@ -55,6 +55,21 @@ prints every issue to stdout.
 2. Add it to `include(...)` in `settings.gradle.kts` and to `governance/module-deps.json`, else CI fails.
 3. Update docs/ARCHITECTURE.md in the same PR.
 
+## Releasing
+
+Signed APKs are published on GitHub Releases by `.github/workflows/release.yml` when a tag `v<versionName>` is pushed.
+
+- The release key is a PKCS12 keystore (alias `nyxel`, one password for store and key) kept outside the repo, with an
+  offline backup: losing it means later versions can no longer update an installed app in place. The maintainer creates
+  it and types the password; agents never handle the password.
+- Repository secrets: `NYXEL_KEYSTORE_BASE64` (the keystore, base64) and `NYXEL_KEYSTORE_PASSWORD`.
+- `app/build.gradle.kts` signs the release build only when `NYXEL_KEYSTORE_FILE` is set (plus `NYXEL_KEYSTORE_PASSWORD`,
+  optional `NYXEL_KEY_ALIAS`); otherwise it stays unsigned, which is what `ci.yml` builds.
+- To release: bump `versionCode` and `versionName` in a PR, merge it, then push the tag from `main`
+  (`git tag v0.1.0 && f8-ship push --tags`). 0.x tags are published as pre-releases.
+- Debug builds (local or the CI artifact) are signed with a different key: switching an install between debug and
+  release, or between two CI debug artifacts, needs an uninstall first, which deletes the app's data.
+
 ## Installing on the phone
 
 Follow the global memory `f8-adb` (`/root/.serena/memories/global/f8-adb.md`): native Termux adb only, server lane port
