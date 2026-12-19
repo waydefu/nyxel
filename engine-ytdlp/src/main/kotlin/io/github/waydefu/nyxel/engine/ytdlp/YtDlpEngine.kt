@@ -11,8 +11,11 @@ import io.github.waydefu.nyxel.core.MediaEngine
 import io.github.waydefu.nyxel.core.MediaInfo
 import io.github.waydefu.nyxel.core.Outcome
 import io.github.waydefu.nyxel.core.SourceUrl
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
@@ -20,18 +23,44 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.UUID
 import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 
-class YtDlpEngine(context: Context) : MediaEngine {
-    private val runner = YtDlpRunner(context)
+class YtDlpEngine internal constructor(
+    private val runner: CommandRunner,
+    private val infoCache: ProbeInfoCache,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val parseDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : MediaEngine {
+    constructor(context: Context) : this(
+        runner = YtDlpRunner(context),
+        infoCache = ProbeInfoCache(File(context.applicationContext.cacheDir, "probe-info")),
+    )
+
     // The weekly worker and the settings button may update at the same time; the library rewrites one directory.
     private val updateLock = Mutex()
 
+    /** Pre-warms Python/yt-dlp extraction and sweeps expired probe cache files in the background. */
+    suspend fun warmUp() {
+        withContext(ioDispatcher) { infoCache.pruneExpired() }
+        runner.warmUp()
+    }
+
     override suspend fun probe(url: SourceUrl, auth: AuthContext): Outcome<MediaInfo> = try {
-        val r = runner.run(YtDlpArgs.probeArgs(url, auth))
-        if (r.exitCode != 0) Outcome.Err(YtDlpErrorMapper.map(r.exitCode, r.err)) else YtDlpInfoParser.parse(r.out)
+        val r = runCancellable("nyxel-probe-") { pid ->
+            runner.run(YtDlpArgs.probeArgs(url, auth), processId = pid, needsFfmpeg = false, onLine = null)
+        }
+        if (r.exitCode != 0) {
+            Outcome.Err(YtDlpErrorMapper.map(r.exitCode, r.err))
+        } else {
+            val parsed = withContext(parseDispatcher) { YtDlpInfoParser.parse(r.out) }
+            if (parsed is Outcome.Ok && parsed.value.hasFormats()) {
+                withContext(ioDispatcher) { infoCache.put(url, auth, r.out) }
+            }
+            parsed
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -39,31 +68,33 @@ class YtDlpEngine(context: Context) : MediaEngine {
     }
 
     override fun download(request: DownloadRequest, workDir: File): Flow<EngineEvent> = channelFlow {
-        workDir.mkdirs()
-        val pid = "nyxel-" + UUID.randomUUID()
-        // The library call blocks and ignores coroutine cancellation, so a sibling kills the process when we are cancelled.
-        val killer = launch { try { awaitCancellation() } finally { runner.cancel(pid) } }
-        val result = try {
-            withContext(Dispatchers.IO) {
-                runner.run(YtDlpArgs.buildArgs(request, workDir), pid) { line ->
-                    // Progress is lossy: drop it rather than block the reader thread (and yt-dlp) on a slow collector.
-                    YtDlpProgress.parse(line)?.let { trySend(it) }
-                }
+        withContext(ioDispatcher) { workDir.mkdirs() }
+        val cachedInfo = withContext(ioDispatcher) { infoCache.get(request.url, request.auth) }
+        val onProgress: (String) -> Unit = { line ->
+            // Progress is lossy: drop it rather than block the reader thread (and yt-dlp) on a slow collector.
+            YtDlpProgress.parse(line)?.let { trySend(it) }
+        }
+        if (cachedInfo != null) {
+            val existingNames = withContext(ioDispatcher) { workDir.list()?.toSet().orEmpty() }
+            val cachedAttempt = runDownloadAttempt(request, workDir, cachedInfo, onProgress)
+            if (cachedAttempt.event is EngineEvent.Finished) {
+                send(cachedAttempt.event)
+                return@channelFlow
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            killer.cancel()
-            send(EngineEvent.Failed(classify(e)))
-            return@channelFlow
+            // Cached info JSON may be stale or incompatible with the chosen format; always invalidate it.
+            withContext(ioDispatcher) { infoCache.invalidate(request.url, request.auth) }
+            if (cachedAttempt.upstreamRetriedUrl) {
+                send(cachedAttempt.event)
+                return@channelFlow
+            }
+            // Drop any new partial/truncated files created by the stale cache before retrying from the live URL.
+            withContext(ioDispatcher) {
+                workDir.listFiles().orEmpty()
+                    .filter { it.name !in existingNames }
+                    .forEach { it.deleteRecursively() }
+            }
         }
-        killer.cancel()
-        if (result.exitCode != 0) {
-            send(EngineEvent.Failed(YtDlpErrorMapper.map(result.exitCode, result.err)))
-            return@channelFlow
-        }
-        val files = result.out.lines().map { it.trim() }.filter { it.startsWith("/") }.distinct().map(::File).filter { it.exists() }
-        send(if (files.isEmpty()) EngineEvent.Failed(Failure(FailureKind.UNKNOWN, "no output file reported", retryable = true)) else EngineEvent.Finished(files))
+        send(runDownloadAttempt(request, workDir, infoJson = null, onProgress = onProgress).event)
     }
 
     override suspend fun version(): Outcome<String> = guard { runner.version() }
@@ -75,6 +106,73 @@ class YtDlpEngine(context: Context) : MediaEngine {
             EngineUpdate(from = from, to = runner.version(), changed = changed)
         }
     }
+
+    private data class DownloadAttempt(val event: EngineEvent, val upstreamRetriedUrl: Boolean = false)
+
+    private suspend fun runDownloadAttempt(
+        request: DownloadRequest,
+        workDir: File,
+        infoJson: File?,
+        onProgress: (String) -> Unit,
+    ): DownloadAttempt {
+        val result = try {
+            runCancellable("nyxel-") { pid ->
+                withContext(ioDispatcher) {
+                    runner.run(
+                        YtDlpArgs.buildArgs(request, workDir, infoJson),
+                        processId = pid,
+                        needsFfmpeg = true,
+                        onLine = onProgress,
+                    )
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return DownloadAttempt(EngineEvent.Failed(classify(e)))
+        }
+        if (result.exitCode != 0) {
+            val retried = infoJson != null && UPSTREAM_URL_RETRY_MARKER in result.err
+            return DownloadAttempt(EngineEvent.Failed(YtDlpErrorMapper.map(result.exitCode, result.err)), retried)
+        }
+        // Defence in depth alongside --abort-on-unavailable-fragments: never publish a truncated cached download.
+        if (infoJson != null && (SKIPPED_FRAGMENT_MARKER in result.out || SKIPPED_FRAGMENT_MARKER in result.err)) {
+            return DownloadAttempt(
+                EngineEvent.Failed(Failure(FailureKind.FORMAT_GONE, "cached download skipped fragments", retryable = true)),
+            )
+        }
+        val files = result.out.lines().map { it.trim() }.filter { it.startsWith("/") }.distinct().map(::File).filter { it.exists() }
+        val event = if (files.isEmpty()) {
+            EngineEvent.Failed(Failure(FailureKind.UNKNOWN, "no output file reported", retryable = true))
+        } else {
+            EngineEvent.Finished(files)
+        }
+        return DownloadAttempt(event)
+    }
+
+    private suspend fun <T> runCancellable(pidPrefix: String, block: suspend (String) -> T): T = coroutineScope {
+        val pid = pidPrefix + UUID.randomUUID()
+        val done = AtomicBoolean(false)
+        // The library call blocks and ignores coroutine cancellation, so a sibling kills the process when we are cancelled.
+        val killer = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                if (done.compareAndSet(false, true)) runner.cancel(pid)
+            }
+        }
+        try {
+            block(pid).also { done.set(true) }
+        } catch (e: CancellationException) {
+            if (done.compareAndSet(false, true)) runner.cancel(pid)
+            throw e
+        } finally {
+            done.set(true)
+            killer.cancel()
+        }
+    }
+
+    private fun MediaInfo.hasFormats(): Boolean = video.isNotEmpty() || audio.isNotEmpty()
 
     private inline fun <T> guard(block: () -> T): Outcome<T> = try {
         Outcome.Ok(block())
@@ -89,5 +187,11 @@ class YtDlpEngine(context: Context) : MediaEngine {
         val network = generateSequence<Throwable>(e) { it.cause }.any { it is IOException }
         return if (network) Failure(FailureKind.NETWORK, e.javaClass.simpleName, retryable = true)
         else Failure(FailureKind.ENGINE_BROKEN, e.javaClass.simpleName, retryable = false)
+    }
+
+    private companion object {
+        // yt-dlp YoutubeDL.py logs this warning when --load-info-json fails and it retries the webpage URL itself.
+        const val UPSTREAM_URL_RETRY_MARKER = "trying with URL"
+        const val SKIPPED_FRAGMENT_MARKER = "Skipping fragment"
     }
 }

@@ -40,6 +40,9 @@ class NyxelApp : Application(), Configuration.Provider, ShareDependencies, Libra
         scope.launch {
             runCatching { graph.reconciler.reconcile() }.onFailure { graph.log.error("NyxelApp", "reconcile failed", it) }
         }
+        scope.launch {
+            runCatching { graph.warmUpEngine() }.onFailure { graph.log.error("NyxelApp", "engine warm-up failed", it) }
+        }
         runCatching { EngineUpdates.schedule(WorkManager.getInstance(this)) }
             .onFailure { graph.log.error("NyxelApp", "weekly engine update not scheduled", it) }
     }
