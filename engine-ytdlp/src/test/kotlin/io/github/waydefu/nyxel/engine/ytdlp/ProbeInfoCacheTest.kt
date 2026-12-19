@@ -44,6 +44,17 @@ class ProbeInfoCacheTest {
         assertFalse(f.exists())
     }
 
+    @Test fun unrelatedLookupPrunesExpiredEntry(@TempDir dir: File) {
+        var now = 10_000L
+        val cache = ProbeInfoCache(dir, clock = { now }, ttlMs = 5_000L)
+        cache.put(urlA, AuthContext.None, """{"id":"aaa","webpage_url":"https://www.youtube.com/watch?v=aaa"}""")
+        val fileA = cache.get(urlA, AuthContext.None)!!
+
+        now = 15_001L
+        assertNull(cache.get(urlB, AuthContext.None))
+        assertFalse(fileA.exists())
+    }
+
     @Test fun evictsOldestAboveMaxEntries(@TempDir dir: File) {
         var now = 1_000L
         val cache = ProbeInfoCache(dir, clock = { now }, ttlMs = 60_000L, maxEntries = 2)

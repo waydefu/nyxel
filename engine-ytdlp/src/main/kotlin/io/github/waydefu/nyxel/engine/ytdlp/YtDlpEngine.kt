@@ -48,36 +48,17 @@ class YtDlpEngine internal constructor(
     }
 
     override suspend fun probe(url: SourceUrl, auth: AuthContext): Outcome<MediaInfo> = try {
-        // Fast path: skip QuickJS first (~3-4 s vs ~15-20 s on YouTube), falling back only when JS may be required.
-        val fast = runProbe(url, auth, useJsRuntime = false)
-        when (val o = fast.outcome) {
-            is Outcome.Ok -> {
-                if (o.value.hasFormats()) {
-                    withContext(ioDispatcher) { infoCache.put(url, auth, fast.rawJson) }
-                    o
-                } else {
-                    val full = runProbe(url, auth, useJsRuntime = true)
-                    if (full.outcome is Outcome.Ok) {
-                        if (full.outcome.value.hasFormats()) {
-                            withContext(ioDispatcher) { infoCache.put(url, auth, full.rawJson) }
-                        }
-                        full.outcome
-                    } else {
-                        o
-                    }
-                }
+        val r = runCancellable("nyxel-probe-") { pid ->
+            runner.run(YtDlpArgs.probeArgs(url, auth), processId = pid, needsFfmpeg = false, onLine = null)
+        }
+        if (r.exitCode != 0) {
+            Outcome.Err(YtDlpErrorMapper.map(r.exitCode, r.err))
+        } else {
+            val parsed = withContext(parseDispatcher) { YtDlpInfoParser.parse(r.out) }
+            if (parsed is Outcome.Ok && parsed.value.hasFormats()) {
+                withContext(ioDispatcher) { infoCache.put(url, auth, r.out) }
             }
-            is Outcome.Err -> {
-                if (o.failure.kind !in JS_FALLBACK_FAILURES) {
-                    o
-                } else {
-                    val full = runProbe(url, auth, useJsRuntime = true)
-                    if (full.outcome is Outcome.Ok && full.outcome.value.hasFormats()) {
-                        withContext(ioDispatcher) { infoCache.put(url, auth, full.rawJson) }
-                    }
-                    full.outcome
-                }
-            }
+            parsed
         }
     } catch (e: CancellationException) {
         throw e
@@ -93,15 +74,19 @@ class YtDlpEngine internal constructor(
             YtDlpProgress.parse(line)?.let { trySend(it) }
         }
         if (cachedInfo != null) {
-            val cachedOutcome = runDownloadAttempt(request, workDir, cachedInfo, onProgress)
-            if (cachedOutcome is EngineEvent.Finished) {
-                send(cachedOutcome)
+            val cachedAttempt = runDownloadAttempt(request, workDir, cachedInfo, onProgress)
+            if (cachedAttempt.event is EngineEvent.Finished) {
+                send(cachedAttempt.event)
                 return@channelFlow
             }
-            // Cached info JSON may be stale or incompatible with the chosen format; invalidate and retry from URL.
+            // Cached info JSON may be stale or incompatible with the chosen format; always invalidate it.
             withContext(ioDispatcher) { infoCache.invalidate(request.url, request.auth) }
+            if (cachedAttempt.upstreamRetriedUrl) {
+                send(cachedAttempt.event)
+                return@channelFlow
+            }
         }
-        send(runDownloadAttempt(request, workDir, infoJson = null, onProgress = onProgress))
+        send(runDownloadAttempt(request, workDir, infoJson = null, onProgress = onProgress).event)
     }
 
     override suspend fun version(): Outcome<String> = guard { runner.version() }
@@ -114,23 +99,14 @@ class YtDlpEngine internal constructor(
         }
     }
 
-    private data class ProbeAttempt(val outcome: Outcome<MediaInfo>, val rawJson: String)
-
-    private suspend fun runProbe(url: SourceUrl, auth: AuthContext, useJsRuntime: Boolean): ProbeAttempt {
-        val r = runCancellable("nyxel-probe-") { pid ->
-            runner.run(YtDlpArgs.probeArgs(url, auth, useJsRuntime), processId = pid, needsFfmpeg = false, onLine = null)
-        }
-        if (r.exitCode != 0) return ProbeAttempt(Outcome.Err(YtDlpErrorMapper.map(r.exitCode, r.err)), "")
-        val parsed = withContext(parseDispatcher) { YtDlpInfoParser.parse(r.out) }
-        return ProbeAttempt(parsed, r.out)
-    }
+    private data class DownloadAttempt(val event: EngineEvent, val upstreamRetriedUrl: Boolean = false)
 
     private suspend fun runDownloadAttempt(
         request: DownloadRequest,
         workDir: File,
         infoJson: File?,
         onProgress: (String) -> Unit,
-    ): EngineEvent {
+    ): DownloadAttempt {
         val result = try {
             runCancellable("nyxel-") { pid ->
                 withContext(ioDispatcher) {
@@ -145,15 +121,19 @@ class YtDlpEngine internal constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return EngineEvent.Failed(classify(e))
+            return DownloadAttempt(EngineEvent.Failed(classify(e)))
         }
-        if (result.exitCode != 0) return EngineEvent.Failed(YtDlpErrorMapper.map(result.exitCode, result.err))
+        if (result.exitCode != 0) {
+            val retried = infoJson != null && UPSTREAM_URL_RETRY_MARKER in result.err
+            return DownloadAttempt(EngineEvent.Failed(YtDlpErrorMapper.map(result.exitCode, result.err)), retried)
+        }
         val files = result.out.lines().map { it.trim() }.filter { it.startsWith("/") }.distinct().map(::File).filter { it.exists() }
-        return if (files.isEmpty()) {
+        val event = if (files.isEmpty()) {
             EngineEvent.Failed(Failure(FailureKind.UNKNOWN, "no output file reported", retryable = true))
         } else {
             EngineEvent.Finished(files)
         }
+        return DownloadAttempt(event)
     }
 
     private suspend fun <T> runCancellable(pidPrefix: String, block: suspend (String) -> T): T = coroutineScope {
@@ -196,12 +176,7 @@ class YtDlpEngine internal constructor(
     }
 
     private companion object {
-        /** Failure kinds where missing a JS runtime may be the cause; deterministic failures return immediately. */
-        val JS_FALLBACK_FAILURES = setOf(
-            FailureKind.FORMAT_GONE,
-            FailureKind.ENGINE_OUTDATED,
-            FailureKind.ENGINE_BROKEN,
-            FailureKind.UNKNOWN,
-        )
+        // yt-dlp YoutubeDL.py logs this warning when --load-info-json fails and it retries the webpage URL itself.
+        const val UPSTREAM_URL_RETRY_MARKER = "trying with URL"
     }
 }

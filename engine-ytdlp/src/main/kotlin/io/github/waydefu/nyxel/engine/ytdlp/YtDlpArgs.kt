@@ -16,11 +16,8 @@ internal object YtDlpArgs {
         "%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|" +
         "%(progress.speed)s|%(progress.eta)s"
 
-    fun probeArgs(url: SourceUrl, auth: AuthContext, useJsRuntime: Boolean = true): List<String> =
-        listOf("-J", "--no-playlist") +
-            (if (useJsRuntime) emptyList() else listOf("--no-js-runtimes")) +
-            cookies(auth) +
-            url.value
+    fun probeArgs(url: SourceUrl, auth: AuthContext): List<String> =
+        listOf("-J", "--no-playlist") + cookies(auth) + url.value
 
     fun buildArgs(request: DownloadRequest, workDir: File, infoJson: File? = null): List<String> =
         // --print implies --quiet, which would hide the [Merger]/[ExtractAudio] stage lines: --no-quiet brings them back.

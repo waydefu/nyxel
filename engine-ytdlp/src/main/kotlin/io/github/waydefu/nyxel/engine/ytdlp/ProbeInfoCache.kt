@@ -22,10 +22,11 @@ internal class ProbeInfoCache(
     private val lock = Any()
 
     fun get(url: SourceUrl, auth: AuthContext): File? = synchronized(lock) {
+        val now = clock()
+        prune(now)
         val target = fileFor(url, auth)
         if (!target.isFile) return null
-        val age = clock() - target.lastModified()
-        if (target.length() <= 0L || age > ttlMs) {
+        if (target.length() <= 0L || now - target.lastModified() > ttlMs) {
             target.delete()
             return null
         }

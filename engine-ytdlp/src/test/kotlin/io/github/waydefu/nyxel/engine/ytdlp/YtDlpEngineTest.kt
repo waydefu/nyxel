@@ -4,7 +4,6 @@ import io.github.waydefu.nyxel.core.AudioPreset
 import io.github.waydefu.nyxel.core.AuthContext
 import io.github.waydefu.nyxel.core.DownloadRequest
 import io.github.waydefu.nyxel.core.EngineEvent
-import io.github.waydefu.nyxel.core.FailureKind
 import io.github.waydefu.nyxel.core.FormatChoice
 import io.github.waydefu.nyxel.core.Outcome
 import io.github.waydefu.nyxel.core.SourceUrl
@@ -58,9 +57,9 @@ class YtDlpEngineTest {
         override fun cancel(processId: String) { cancelled += processId }
     }
 
-    @Test fun probeFastPathCachesJsonAndSkipsJsAndCallback(@TempDir dir: File) = runTest {
-        val zooJson = fixture("zoo.json")
-        val runner = FakeRunner { _, _ -> RunResult(0, zooJson, "") }
+    @Test fun probeUsesFullFormatsCachesJsonAndSkipsFfmpegAndCallback(@TempDir dir: File) = runTest {
+        val bbbJson = fixture("bigbuckbunny.json")
+        val runner = FakeRunner { _, _ -> RunResult(0, bbbJson, "") }
         val cache = ProbeInfoCache(File(dir, "cache"))
         val d = StandardTestDispatcher(testScheduler)
         val engine = YtDlpEngine(runner, cache, ioDispatcher = d, parseDispatcher = d)
@@ -69,7 +68,7 @@ class YtDlpEngineTest {
         assertTrue(result is Outcome.Ok)
         assertEquals(1, runner.calls.size)
         val call = runner.calls.single()
-        assertTrue("--no-js-runtimes" in call.args)
+        assertFalse("--no-js-runtimes" in call.args)
         assertFalse(call.needsFfmpeg)
         assertFalse(call.hasOnLine)
         assertNotNull(call.processId)
@@ -77,50 +76,14 @@ class YtDlpEngineTest {
         assertNotNull(cache.get(url, AuthContext.None))
     }
 
-    @Test fun probeFallsBackToJsOnFormatGone(@TempDir dir: File) = runTest {
-        val zooJson = fixture("zoo.json")
-        var n = 0
-        val runner = FakeRunner { _, _ ->
-            if (n++ == 0) RunResult(1, "", "ERROR: [youtube] Requested format is not available.")
-            else RunResult(0, zooJson, "")
-        }
-        val cache = ProbeInfoCache(File(dir, "cache"))
-        val d = StandardTestDispatcher(testScheduler)
-        val engine = YtDlpEngine(runner, cache, ioDispatcher = d, parseDispatcher = d)
-
-        val result = engine.probe(url)
-        assertTrue(result is Outcome.Ok)
-        assertEquals(2, runner.calls.size)
-        assertTrue("--no-js-runtimes" in runner.calls[0].args)
-        assertFalse("--no-js-runtimes" in runner.calls[1].args)
-        assertNotNull(cache.get(url, AuthContext.None))
-    }
-
-    @Test fun probeFallsBackToJsWhenFastPathHasNoFormats(@TempDir dir: File) = runTest {
-        val zooJson = fixture("zoo.json")
-        var n = 0
-        val runner = FakeRunner { _, _ ->
-            if (n++ == 0) RunResult(0, """{"id":"jNQXAC9IVRw","title":"Me at the zoo","formats":[]}""", "")
-            else RunResult(0, zooJson, "")
-        }
-        val cache = ProbeInfoCache(File(dir, "cache"))
-        val d = StandardTestDispatcher(testScheduler)
-        val engine = YtDlpEngine(runner, cache, ioDispatcher = d, parseDispatcher = d)
-
-        val result = engine.probe(url) as Outcome.Ok
-        assertTrue(result.value.video.isNotEmpty())
-        assertEquals(2, runner.calls.size)
-        assertFalse("--no-js-runtimes" in runner.calls[1].args)
-    }
-
-    @Test fun probeDoesNotRetryDeterministicErrors(@TempDir dir: File) = runTest {
+    @Test fun probeErrorDoesNotCacheAndReturnsMappedFailure(@TempDir dir: File) = runTest {
         val runner = FakeRunner { _, _ -> RunResult(1, "", "ERROR: Private video. Sign in if you've been granted access") }
         val cache = ProbeInfoCache(File(dir, "cache"))
         val d = StandardTestDispatcher(testScheduler)
         val engine = YtDlpEngine(runner, cache, ioDispatcher = d, parseDispatcher = d)
 
         val result = engine.probe(url) as Outcome.Err
-        assertEquals(FailureKind.LOGIN_REQUIRED, result.failure.kind)
+        assertEquals("LOGIN_REQUIRED", result.failure.kind.name)
         assertEquals(1, runner.calls.size)
         assertNull(cache.get(url, AuthContext.None))
     }
@@ -161,14 +124,14 @@ class YtDlpEngineTest {
         assertTrue(events.last() is EngineEvent.Finished)
     }
 
-    @Test fun downloadInvalidatesCacheAndFallsBackToUrlOnFailure(@TempDir dir: File) = runTest {
+    @Test fun downloadInvalidatesCacheAndFallsBackToUrlWhenUpstreamDidNotRetry(@TempDir dir: File) = runTest {
         val cache = ProbeInfoCache(File(dir, "cache"))
         cache.put(url, AuthContext.None, fixture("zoo.json"))
         val workDir = File(dir, "work").apply { mkdirs() }
         val outFile = File(workDir, "jNQXAC9IVRw.opus").apply { writeText("ok") }
         var n = 0
         val runner = FakeRunner { _, _ ->
-            if (n++ == 0) RunResult(1, "", "ERROR: HTTP Error 403: Forbidden")
+            if (n++ == 0) RunResult(1, "", "ERROR: Requested format is not available.")
             else RunResult(0, outFile.absolutePath + "\n", "")
         }
         val d = StandardTestDispatcher(testScheduler)
@@ -181,6 +144,26 @@ class YtDlpEngineTest {
         assertTrue(url.value in runner.calls[1].args)
         assertNull(cache.get(url, AuthContext.None))
         assertTrue(events.last() is EngineEvent.Finished)
+    }
+
+    @Test fun downloadDoesNotRepeatUrlWhenUpstreamAlreadyRetried(@TempDir dir: File) = runTest {
+        val cache = ProbeInfoCache(File(dir, "cache"))
+        cache.put(url, AuthContext.None, fixture("zoo.json"))
+        val workDir = File(dir, "work").apply { mkdirs() }
+        val runner = FakeRunner { _, _ ->
+            RunResult(
+                1,
+                "",
+                "WARNING: The info failed to download: HTTP Error 403; trying with URL https://www.youtube.com/watch?v=jNQXAC9IVRw\nERROR: HTTP Error 403: Forbidden",
+            )
+        }
+        val d = StandardTestDispatcher(testScheduler)
+        val engine = YtDlpEngine(runner, cache, ioDispatcher = d, parseDispatcher = d)
+
+        val events = engine.download(DownloadRequest(url, FormatChoice.Audio(AudioPreset.BEST_OPUS)), workDir).toList()
+        assertEquals(1, runner.calls.size)
+        assertNull(cache.get(url, AuthContext.None))
+        assertTrue(events.last() is EngineEvent.Failed)
     }
 
     @Test fun downloadCancellationDoesNotFallback(@TempDir dir: File) = runTest {

@@ -31,6 +31,7 @@ internal interface CommandRunner {
 internal class YtDlpRunner(context: Context) : CommandRunner {
     private val app = context.applicationContext
     private val cacheDir = File(app.cacheDir, "yt-dlp")
+    private val pluginDir = File(app.noBackupFilesDir, "yt-dlp-plugins")
     private val ytDlpInitLock = Mutex()
     private val ffmpegInitLock = Mutex()
     @Volatile private var ytDlpReady = false
@@ -41,7 +42,10 @@ internal class YtDlpRunner(context: Context) : CommandRunner {
         if (ytDlpReady) return
         ytDlpInitLock.withLock {
             if (ytDlpReady) return
-            withContext(Dispatchers.IO) { YoutubeDL.getInstance().init(app) }
+            withContext(Dispatchers.IO) {
+                YoutubeDL.getInstance().init(app)
+                YtDlpPlayerCache.ensurePlugin(pluginDir)
+            }
             ytDlpReady = true
         }
     }
@@ -87,7 +91,10 @@ internal class YtDlpRunner(context: Context) : CommandRunner {
         // Explicitly set --cache-dir via addOption so youtubedl-android does not force --no-cache-dir.
         val request = YoutubeDLRequest(emptyList())
             .addOption("--cache-dir", cacheDir.absolutePath)
-            .addCommands(args)
+        if (YtDlpPlayerCache.ensurePlugin(pluginDir)) {
+            request.addOption("--plugin-dirs", pluginDir.absolutePath)
+        }
+        request.addCommands(args)
         try {
             val r = if (onLine == null) {
                 YoutubeDL.getInstance().execute(request, processId)
@@ -99,6 +106,8 @@ internal class YtDlpRunner(context: Context) : CommandRunner {
             throw CancellationException("yt-dlp process cancelled")
         } catch (e: YoutubeDLException) {
             RunResult(1, "", e.message.orEmpty())
+        } finally {
+            YtDlpPlayerCache.prune(cacheDir)
         }
     }
 

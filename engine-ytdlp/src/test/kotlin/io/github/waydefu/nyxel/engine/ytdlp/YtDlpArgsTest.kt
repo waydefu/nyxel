@@ -22,14 +22,6 @@ class YtDlpArgsTest {
             listOf("-J", "--no-playlist", "--cookies", "/c.txt", url.value),
             YtDlpArgs.probeArgs(url, AuthContext.CookieFile("/c.txt")),
         )
-        assertEquals(
-            listOf("-J", "--no-playlist", "--no-js-runtimes", url.value),
-            YtDlpArgs.probeArgs(url, AuthContext.None, useJsRuntime = false),
-        )
-        assertEquals(
-            listOf("-J", "--no-playlist", "--no-js-runtimes", "--cookies", "/c.txt", url.value),
-            YtDlpArgs.probeArgs(url, AuthContext.CookieFile("/c.txt"), useJsRuntime = false),
-        )
     }
 
     @Test fun downloadWithInfoJsonReplacesUrl() {
