@@ -10,7 +10,9 @@ import java.util.Locale
  * Short-lived cache of raw `yt-dlp -J` JSON payloads so a download immediately following a probe can reuse
  * `--load-info-json` without re-extracting the page or re-running QuickJS.
  *
- * File names are SHA-256 digests of the URL + auth context so raw URLs never appear on disk.
+ * File names are SHA-256 digests of the URL + auth context so raw URLs never appear in filenames. Because Nyxel runs
+ * no background keep-alive timer (SPEC §10), [ttlMs] bounds reuse and expired files are pruned on every cache
+ * operation and on app start via [pruneExpired].
  */
 internal class ProbeInfoCache(
     private val dir: File,
@@ -59,6 +61,13 @@ internal class ProbeInfoCache(
     fun invalidate(url: SourceUrl, auth: AuthContext) {
         synchronized(lock) {
             fileFor(url, auth).delete()
+            prune(clock())
+        }
+    }
+
+    fun pruneExpired() {
+        synchronized(lock) {
+            prune(clock())
         }
     }
 

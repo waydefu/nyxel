@@ -28,7 +28,8 @@ internal object YtDlpArgs {
             "--progress-template", PROGRESS_TEMPLATE,
             "--print", "after_move:filepath", "--no-quiet", "--progress",
         ) + formatArgs(request.choice) + cookies(request.auth) +
-            if (infoJson != null) listOf("--load-info-json", infoJson.absolutePath) else listOf(request.url.value)
+            if (infoJson != null) listOf("--abort-on-unavailable-fragments", "--load-info-json", infoJson.absolutePath)
+            else listOf(request.url.value)
 
     private fun cookies(auth: AuthContext): List<String> = when (auth) {
         AuthContext.None -> emptyList()

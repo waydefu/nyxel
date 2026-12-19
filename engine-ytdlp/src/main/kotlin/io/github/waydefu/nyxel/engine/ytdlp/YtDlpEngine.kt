@@ -42,8 +42,9 @@ class YtDlpEngine internal constructor(
     // The weekly worker and the settings button may update at the same time; the library rewrites one directory.
     private val updateLock = Mutex()
 
-    /** Pre-warms Python/yt-dlp extraction in the background so the first share probe does not wait for it. */
+    /** Pre-warms Python/yt-dlp extraction and sweeps expired probe cache files in the background. */
     suspend fun warmUp() {
+        withContext(ioDispatcher) { infoCache.pruneExpired() }
         runner.warmUp()
     }
 
@@ -74,6 +75,7 @@ class YtDlpEngine internal constructor(
             YtDlpProgress.parse(line)?.let { trySend(it) }
         }
         if (cachedInfo != null) {
+            val existingNames = withContext(ioDispatcher) { workDir.list()?.toSet().orEmpty() }
             val cachedAttempt = runDownloadAttempt(request, workDir, cachedInfo, onProgress)
             if (cachedAttempt.event is EngineEvent.Finished) {
                 send(cachedAttempt.event)
@@ -84,6 +86,12 @@ class YtDlpEngine internal constructor(
             if (cachedAttempt.upstreamRetriedUrl) {
                 send(cachedAttempt.event)
                 return@channelFlow
+            }
+            // Drop any new partial/truncated files created by the stale cache before retrying from the live URL.
+            withContext(ioDispatcher) {
+                workDir.listFiles().orEmpty()
+                    .filter { it.name !in existingNames }
+                    .forEach { it.deleteRecursively() }
             }
         }
         send(runDownloadAttempt(request, workDir, infoJson = null, onProgress = onProgress).event)
@@ -126,6 +134,12 @@ class YtDlpEngine internal constructor(
         if (result.exitCode != 0) {
             val retried = infoJson != null && UPSTREAM_URL_RETRY_MARKER in result.err
             return DownloadAttempt(EngineEvent.Failed(YtDlpErrorMapper.map(result.exitCode, result.err)), retried)
+        }
+        // Defence in depth alongside --abort-on-unavailable-fragments: never publish a truncated cached download.
+        if (infoJson != null && (SKIPPED_FRAGMENT_MARKER in result.out || SKIPPED_FRAGMENT_MARKER in result.err)) {
+            return DownloadAttempt(
+                EngineEvent.Failed(Failure(FailureKind.FORMAT_GONE, "cached download skipped fragments", retryable = true)),
+            )
         }
         val files = result.out.lines().map { it.trim() }.filter { it.startsWith("/") }.distinct().map(::File).filter { it.exists() }
         val event = if (files.isEmpty()) {
@@ -178,5 +192,6 @@ class YtDlpEngine internal constructor(
     private companion object {
         // yt-dlp YoutubeDL.py logs this warning when --load-info-json fails and it retries the webpage URL itself.
         const val UPSTREAM_URL_RETRY_MARKER = "trying with URL"
+        const val SKIPPED_FRAGMENT_MARKER = "Skipping fragment"
     }
 }

@@ -27,7 +27,7 @@ class YtDlpArgsTest {
     @Test fun downloadWithInfoJsonReplacesUrl() {
         val info = File("/tmp/cache/abc.json")
         val a = YtDlpArgs.buildArgs(DownloadRequest(url, FormatChoice.Audio(AudioPreset.BEST_OPUS)), dir, info)
-        assertEquals(listOf("--load-info-json", info.absolutePath), a.takeLast(2))
+        assertEquals(listOf("--abort-on-unavailable-fragments", "--load-info-json", info.absolutePath), a.takeLast(3))
         assertTrue(url.value !in a)
     }
 

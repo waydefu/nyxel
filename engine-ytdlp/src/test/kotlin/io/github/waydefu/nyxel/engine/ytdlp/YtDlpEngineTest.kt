@@ -128,22 +128,59 @@ class YtDlpEngineTest {
         val cache = ProbeInfoCache(File(dir, "cache"))
         cache.put(url, AuthContext.None, fixture("zoo.json"))
         val workDir = File(dir, "work").apply { mkdirs() }
+        val existing = File(workDir, "keep.part").apply { writeText("keep") }
+        val stalePart = File(workDir, "stale.mp3.part")
         val outFile = File(workDir, "jNQXAC9IVRw.opus").apply { writeText("ok") }
         var n = 0
         val runner = FakeRunner { _, _ ->
-            if (n++ == 0) RunResult(1, "", "ERROR: Requested format is not available.")
-            else RunResult(0, outFile.absolutePath + "\n", "")
+            if (n++ == 0) {
+                stalePart.writeText("partial")
+                RunResult(1, "", "ERROR: fragment 2 not found, unable to continue")
+            } else {
+                RunResult(0, outFile.absolutePath + "\n", "")
+            }
         }
         val d = StandardTestDispatcher(testScheduler)
         val engine = YtDlpEngine(runner, cache, ioDispatcher = d, parseDispatcher = d)
 
         val events = engine.download(DownloadRequest(url, FormatChoice.Audio(AudioPreset.BEST_OPUS)), workDir).toList()
         assertEquals(2, runner.calls.size)
+        assertTrue("--abort-on-unavailable-fragments" in runner.calls[0].args)
         assertTrue("--load-info-json" in runner.calls[0].args)
         assertFalse("--load-info-json" in runner.calls[1].args)
+        assertFalse("--abort-on-unavailable-fragments" in runner.calls[1].args)
         assertTrue(url.value in runner.calls[1].args)
         assertNull(cache.get(url, AuthContext.None))
+        assertFalse(stalePart.exists())
+        assertTrue(existing.exists())
         assertTrue(events.last() is EngineEvent.Finished)
+    }
+
+    @Test fun downloadFallsBackAndDeletesTruncatedOutputWhenFragmentSkipped(@TempDir dir: File) = runTest {
+        val cache = ProbeInfoCache(File(dir, "cache"))
+        cache.put(url, AuthContext.None, fixture("zoo.json"))
+        val workDir = File(dir, "work").apply { mkdirs() }
+        val truncated = File(workDir, "clip.mp3")
+        val complete = File(workDir, "complete.mp3")
+        var n = 0
+        val runner = FakeRunner { _, _ ->
+            if (n++ == 0) {
+                truncated.writeText("short")
+                RunResult(0, "[download] Skipping fragment 2 ...\n${truncated.absolutePath}\n", "")
+            } else {
+                complete.writeText("full")
+                RunResult(0, "${complete.absolutePath}\n", "")
+            }
+        }
+        val d = StandardTestDispatcher(testScheduler)
+        val engine = YtDlpEngine(runner, cache, ioDispatcher = d, parseDispatcher = d)
+
+        val events = engine.download(DownloadRequest(url, FormatChoice.Audio(AudioPreset.MP3_128)), workDir).toList()
+        assertEquals(2, runner.calls.size)
+        assertNull(cache.get(url, AuthContext.None))
+        assertFalse(truncated.exists())
+        val finished = events.last() as EngineEvent.Finished
+        assertEquals(listOf(complete), finished.files)
     }
 
     @Test fun downloadDoesNotRepeatUrlWhenUpstreamAlreadyRetried(@TempDir dir: File) = runTest {

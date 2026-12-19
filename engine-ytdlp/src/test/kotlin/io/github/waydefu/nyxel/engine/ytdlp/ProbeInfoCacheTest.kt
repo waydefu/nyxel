@@ -55,6 +55,17 @@ class ProbeInfoCacheTest {
         assertFalse(fileA.exists())
     }
 
+    @Test fun pruneExpiredRemovesIdleFiles(@TempDir dir: File) {
+        var now = 10_000L
+        val cache = ProbeInfoCache(dir, clock = { now }, ttlMs = 5_000L)
+        cache.put(urlA, AuthContext.None, """{"id":"aaa"}""")
+        val fileA = cache.get(urlA, AuthContext.None)!!
+
+        now = 15_001L
+        cache.pruneExpired()
+        assertFalse(fileA.exists())
+    }
+
     @Test fun evictsOldestAboveMaxEntries(@TempDir dir: File) {
         var now = 1_000L
         val cache = ProbeInfoCache(dir, clock = { now }, ttlMs = 60_000L, maxEntries = 2)
