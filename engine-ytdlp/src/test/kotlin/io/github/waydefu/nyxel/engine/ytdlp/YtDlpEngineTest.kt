@@ -203,10 +203,52 @@ class YtDlpEngineTest {
         assertTrue(events.last() is EngineEvent.Failed)
     }
 
+    @Test fun warmUpPrunesExpiredCacheAndCallsRunner(@TempDir dir: File) = runTest {
+        var now = 1_000L
+        val cache = ProbeInfoCache(File(dir, "cache"), clock = { now }, ttlMs = 5_000L)
+        cache.put(url, AuthContext.None, fixture("zoo.json"))
+        val cachedFile = cache.get(url, AuthContext.None)!!
+        now = 6_001L
+        val runner = FakeRunner { _, _ -> RunResult(0, "", "") }
+        val d = StandardTestDispatcher(testScheduler)
+        val engine = YtDlpEngine(runner, cache, ioDispatcher = d, parseDispatcher = d)
+
+        engine.warmUp()
+        assertFalse(cachedFile.exists())
+        assertEquals(1, runner.warmedUp)
+    }
+
+    @Test fun downloadFallsBackWhenSkippedFragmentOnlyInStderr(@TempDir dir: File) = runTest {
+        val cache = ProbeInfoCache(File(dir, "cache"))
+        cache.put(url, AuthContext.None, fixture("zoo.json"))
+        val workDir = File(dir, "work").apply { mkdirs() }
+        val truncated = File(workDir, "clip.mp3")
+        val complete = File(workDir, "complete.mp3")
+        var n = 0
+        val runner = FakeRunner { _, _ ->
+            if (n++ == 0) {
+                truncated.writeText("short")
+                RunResult(0, "${truncated.absolutePath}\n", "[download] Skipping fragment 3 ...")
+            } else {
+                complete.writeText("full")
+                RunResult(0, "${complete.absolutePath}\n", "")
+            }
+        }
+        val d = StandardTestDispatcher(testScheduler)
+        val engine = YtDlpEngine(runner, cache, ioDispatcher = d, parseDispatcher = d)
+
+        val events = engine.download(DownloadRequest(url, FormatChoice.Audio(AudioPreset.MP3_128)), workDir).toList()
+        assertEquals(2, runner.calls.size)
+        assertNull(cache.get(url, AuthContext.None))
+        assertFalse(truncated.exists())
+        assertEquals(listOf(complete), (events.last() as EngineEvent.Finished).files)
+    }
+
     @Test fun downloadCancellationDoesNotFallback(@TempDir dir: File) = runTest {
         val cache = ProbeInfoCache(File(dir, "cache"))
         cache.put(url, AuthContext.None, fixture("zoo.json"))
         val workDir = File(dir, "work").apply { mkdirs() }
+        val part = File(workDir, "partial.mp3.part").apply { writeText("partial") }
         val runner = FakeRunner { _, _ -> throw CancellationException("cancelled") }
         val d = StandardTestDispatcher(testScheduler)
         val engine = YtDlpEngine(runner, cache, ioDispatcher = d, parseDispatcher = d)
@@ -219,5 +261,7 @@ class YtDlpEngineTest {
         }
         assertTrue(caught)
         assertEquals(1, runner.calls.size)
+        assertNotNull(cache.get(url, AuthContext.None))
+        assertTrue(part.exists())
     }
 }

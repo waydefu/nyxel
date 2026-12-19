@@ -68,7 +68,7 @@ class YtDlpEngine internal constructor(
     }
 
     override fun download(request: DownloadRequest, workDir: File): Flow<EngineEvent> = channelFlow {
-        workDir.mkdirs()
+        withContext(ioDispatcher) { workDir.mkdirs() }
         val cachedInfo = withContext(ioDispatcher) { infoCache.get(request.url, request.auth) }
         val onProgress: (String) -> Unit = { line ->
             // Progress is lossy: drop it rather than block the reader thread (and yt-dlp) on a slow collector.

@@ -15,6 +15,7 @@ internal object YtDlpPlayerCache {
     const val DEFAULT_MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
     private const val CHALLENGE_SOLVER_DIR = "challenge-solver"
     private const val PLUGIN_REL_PATH = "nyxel_ejs_cache/yt_dlp_plugins/extractor/nyxel_ejs_cache.py"
+    private val pluginLock = Any()
 
     private val PLUGIN_SOURCE = """
         try:
@@ -25,14 +26,25 @@ internal object YtDlpPlayerCache {
             pass
     """.trimIndent() + "\n"
 
-    /** Ensures the plugin file exists with the expected contents. Fails soft so updates never break yt-dlp. */
-    fun ensurePlugin(pluginDir: File): Boolean = runCatching {
-        val target = File(pluginDir, PLUGIN_REL_PATH)
-        if (target.isFile && target.readText(Charsets.UTF_8) == PLUGIN_SOURCE) return true
-        target.parentFile?.mkdirs()
-        target.writeText(PLUGIN_SOURCE, Charsets.UTF_8)
-        true
-    }.getOrDefault(false)
+    /** Ensures the plugin file exists with the expected contents using atomic replace. Fails soft on error. */
+    fun ensurePlugin(pluginDir: File): Boolean = synchronized(pluginLock) {
+        runCatching {
+            val target = File(pluginDir, PLUGIN_REL_PATH)
+            if (target.isFile && target.readText(Charsets.UTF_8) == PLUGIN_SOURCE) return true
+            val parent = target.parentFile ?: return false
+            parent.mkdirs()
+            val tmp = File(parent, ".${target.name}.${System.nanoTime()}.tmp")
+            try {
+                tmp.writeText(PLUGIN_SOURCE, Charsets.UTF_8)
+                if (!tmp.renameTo(target)) {
+                    target.writeText(PLUGIN_SOURCE, Charsets.UTF_8)
+                }
+            } finally {
+                tmp.delete()
+            }
+            true
+        }.getOrDefault(false)
+    }
 
     /** Removes expired or excess preprocessed player JSON files under `<cacheDir>/challenge-solver`. */
     fun prune(

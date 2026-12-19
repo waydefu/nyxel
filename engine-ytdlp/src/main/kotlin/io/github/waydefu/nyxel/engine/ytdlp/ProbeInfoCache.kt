@@ -38,18 +38,22 @@ internal class ProbeInfoCache(
     fun put(url: SourceUrl, auth: AuthContext, rawJson: String) {
         val bytes = rawJson.toByteArray(Charsets.UTF_8)
         synchronized(lock) {
+            val now = clock()
             val target = fileFor(url, auth)
             if (bytes.isEmpty() || bytes.size > maxBytes) {
                 target.delete()
+                prune(now)
                 return
             }
             runCatching {
                 dir.mkdirs()
-                val now = clock()
                 val tmp = File(dir, "${target.nameWithoutExtension}.$now.tmp")
-                tmp.writeBytes(bytes)
-                if (!tmp.renameTo(target)) {
-                    target.writeBytes(bytes)
+                try {
+                    tmp.writeBytes(bytes)
+                    if (!tmp.renameTo(target)) {
+                        target.writeBytes(bytes)
+                    }
+                } finally {
                     tmp.delete()
                 }
                 target.setLastModified(now)
@@ -89,6 +93,7 @@ internal class ProbeInfoCache(
     private fun digest(url: SourceUrl, auth: AuthContext): String {
         val authPart = when (auth) {
             AuthContext.None -> "none"
+            // Phase 3 cookie login: if accounts switch at the same path, include file mtime/version in the key.
             is AuthContext.CookieFile -> "cookie:${auth.path}"
         }
         val hash = MessageDigest.getInstance("SHA-256").digest("${url.value}\n$authPart".toByteArray(Charsets.UTF_8))

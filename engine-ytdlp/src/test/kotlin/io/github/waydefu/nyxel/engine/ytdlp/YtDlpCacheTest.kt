@@ -34,6 +34,7 @@ class YtDlpCacheTest {
         val p3 = File(cs, "player-3.json").apply { writeText("3"); setLastModified(now - 2 * dayMs) }
         val p4 = File(cs, "player-4.json").apply { writeText("4"); setLastModified(now - 1 * dayMs) }
         val p5 = File(cs, "player-5.json").apply { writeText("5"); setLastModified(now) }
+        val nestedDir = File(cs, "subdir").apply { mkdirs(); setLastModified(now - 8 * dayMs) }
 
         YtDlpPlayerCache.prune(dir, now = now, maxFiles = 4, maxAgeMs = 7 * dayMs)
 
@@ -43,5 +44,6 @@ class YtDlpCacheTest {
         assertTrue(p3.exists())
         assertTrue(p4.exists())
         assertTrue(p5.exists())
+        assertTrue(nestedDir.isDirectory)
     }
 }

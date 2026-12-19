@@ -85,4 +85,29 @@ class ProbeInfoCacheTest {
         cache.put(urlA, AuthContext.None, "x".repeat(32))
         assertNull(cache.get(urlA, AuthContext.None))
     }
+
+    @Test fun invalidateAndEmptyPutPruneExpiredAndStaleTmp(@TempDir dir: File) {
+        var now = 10_000L
+        val cache = ProbeInfoCache(dir, clock = { now }, ttlMs = 5_000L)
+        cache.put(urlA, AuthContext.None, """{"id":"aaa"}""")
+        cache.put(urlB, AuthContext.None, """{"id":"bbb"}""")
+        val fileA = cache.get(urlA, AuthContext.None)!!
+        val fileB = cache.get(urlB, AuthContext.None)!!
+        val staleTmp = File(dir, "stale.tmp").apply { writeText("tmp"); setLastModified(now) }
+
+        now = 71_000L
+        cache.invalidate(urlC, AuthContext.None)
+        assertFalse(fileA.exists())
+        assertFalse(fileB.exists())
+        assertFalse(staleTmp.exists())
+
+        cache.put(urlA, AuthContext.None, """{"id":"aaa"}""")
+        assertNotNull(cache.get(urlA, AuthContext.None))
+        cache.put(urlB, AuthContext.None, """{"id":"bbb"}""")
+        val oldB = cache.get(urlB, AuthContext.None)!!
+        now = 77_000L
+        cache.put(urlA, AuthContext.None, "")
+        assertNull(cache.get(urlA, AuthContext.None))
+        assertFalse(oldB.exists())
+    }
 }
