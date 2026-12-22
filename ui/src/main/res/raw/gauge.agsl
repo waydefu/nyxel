@@ -1,5 +1,7 @@
 // Nyxel's gauge: the brand mark (a two-armed galaxy falling into a black hole) as real geometry inside a machined ring.
 // AGSL, one pass, no textures; the app puts "const int SAMPLES = n;" (per pixel, 2 or 4) in front.
+// Android 13 limits the size of a program with all loops written out: with 2 it just fits, with 4 it does not (then both use 2).
+// Check a change there too, by eye: a plain ring in place of the gauge means that it did not compile.
 // Output is premultiplied, so the panel shows through. Units: ring radius = 1, disc normal = +z.
 uniform float2 uRes;
 uniform float uLit;    // progress in blocks, 0..24

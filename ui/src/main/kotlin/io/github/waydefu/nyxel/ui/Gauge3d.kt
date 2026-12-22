@@ -112,14 +112,23 @@ fun Gauge3d(input: GaugeInput, modifier: Modifier = Modifier) {
     }
 }
 
-/** Two samples per pixel while it moves, four for the picture that stays. */
+/**
+ * Two samples per pixel while it moves, four for the picture that stays. Android 13 refuses the version with four ("program is
+ * too large": it counts every pass of every loop), so there both use two.
+ */
 private class GaugeShaders(val moving: RuntimeShader, val still: RuntimeShader) {
     companion object {
-        fun load(source: () -> String): GaugeShaders? = try {
+        fun load(source: () -> String): GaugeShaders? {
             val text = source()
-            GaugeShaders(RuntimeShader("const int SAMPLES = 2;\n$text"), RuntimeShader("const int SAMPLES = 4;\n$text"))
+            val moving = compile(text, 2) ?: return null
+            return GaugeShaders(moving, compile(text, 4) ?: moving)
+        }
+
+        /** Null if it does not compile on this version of Android. */
+        private fun compile(text: String, samples: Int): RuntimeShader? = try {
+            RuntimeShader("const int SAMPLES = $samples;\n$text")
         } catch (_: IllegalArgumentException) {
-            null // does not compile on this version of Android
+            null
         }
     }
 }
