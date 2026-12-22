@@ -67,6 +67,9 @@ jobs:
           out="nyxel-$TAG.apk"
           cp app/build/outputs/apk/release/app-release.apk "$out"
           sha256sum "$out" > "$out.sha256"
+          # Turns the line numbers of a crash log back into source lines (R8 `retrace`).
+          map="nyxel-$TAG-mapping.txt.gz"
+          gzip -c app/build/outputs/mapping/release/mapping.txt > "$map"
           # 0.x releases are pre-releases until phase acceptance on a device (docs/DEVICE_CHECKLIST.md).
           pre=""; case "$TAG" in v0.*|*-*) pre="--prerelease";; esac
-          gh release create "$TAG" "$out" "$out.sha256" $pre --verify-tag --title "夜影 Nyxel $TAG" --generate-notes
+          gh release create "$TAG" "$out" "$out.sha256" "$map" $pre --verify-tag --title "夜影 Nyxel $TAG" --generate-notes
