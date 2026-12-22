@@ -195,7 +195,7 @@ private fun Tabs(selected: Int, state: LibraryUiState, onSelect: (Int) -> Unit) 
 private fun Tab(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.defaultMinSize(minHeight = MinTouch).clip(CircleShape)
-            .then(if (selected) Modifier.background(NyxelColors.MainGradient) else Modifier.border(1.dp, NyxelColors.PanelBorder, CircleShape))
+            .then(if (selected) Modifier.background(NyxelColors.MainGradient) else Modifier.border(1.dp, NyxelColors.ControlBorder, CircleShape))
             .selectable(selected, role = Role.Tab, onClick = onClick).padding(horizontal = 20.dp),
         Alignment.Center,
     ) {
@@ -265,8 +265,10 @@ private fun ItemRow(
         st == DownloadState.Publishing -> Modifier // too late to stop, and done in a moment
         else -> Modifier.combinedClickable(onLongClickLabel = deleteLabel, onLongClick = onDelete) {}
     }
+    // Only a finished item opens when tapped; the others are panels.
+    val border = if (st is DownloadState.Completed) NyxelColors.ControlBorder else NyxelColors.PanelBorder
     Column(
-        modifier.fillMaxWidth().clip(shape).background(NyxelColors.Panel).border(1.dp, NyxelColors.PanelBorder, shape)
+        modifier.fillMaxWidth().clip(shape).background(NyxelColors.Panel).border(1.dp, border, shape)
             .then(touch).heightIn(min = 72.dp).padding(12.dp),
         verticalArrangement = Arrangement.Center,
     ) {
@@ -339,7 +341,7 @@ private fun ItemButton(label: String, description: String, color: Color = NyxelC
 /** The number is left to the status line next to it, which also has room for "merging" or "waiting". */
 @Composable
 private fun Ring(state: DownloadState) {
-    ProgressRing(ringFraction(state), Modifier.padding(horizontal = 4.dp).size(48.dp), paused = state == DownloadState.Paused)
+    ProgressRing(ringStage(state), Modifier.padding(horizontal = 4.dp).size(48.dp), ringFraction(state) ?: 0f)
 }
 
 @Composable

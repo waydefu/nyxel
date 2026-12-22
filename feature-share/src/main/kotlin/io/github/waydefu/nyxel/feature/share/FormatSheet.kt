@@ -197,7 +197,7 @@ private fun Tile(row: FormatMenu.Row, modifier: Modifier, onPick: (FormatMenu.Ro
     val mutedColor = if (pressed) Color.White else NyxelColors.TextMuted
     val border = when {
         row.highlighted -> Modifier.border(1.5.dp, NyxelColors.RingGradient, TileShape)
-        else -> Modifier.border(1.dp, NyxelColors.PanelBorder, TileShape)
+        else -> Modifier.border(1.dp, NyxelColors.ControlBorder, TileShape)
     }
     Box(
         modifier.heightIn(min = 72.dp).height(72.dp)

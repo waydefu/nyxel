@@ -14,11 +14,14 @@ object NyxelColors {
     val Fog = Color(0xFF34196A)
     val Panel = Color(0xFF120E1F)
     val PanelRaised = Color(0xFF1B1530)
+    /** Decoration only: about 1.6:1. */
     val PanelBorder = Color(0xFF3A2F5C)
+    /** The outline of anything that can be tapped: at least 3:1 on every background here, the fog included. */
+    val ControlBorder = Color(0xFF7B6CB4)
     val Text = Color(0xFFE4DEF7)
     val TextMuted = Color(0xFFA79FC9)
     val Star = Color(0xFFE9D9A6)
-    val Paused = Color(0xFF5B4A8A)
+    val Paused = Color(0xFF7B6CB4)
     val MainGradient = Brush.linearGradient(0f to Color(0xFF4A2BD8), 0.55f to Color(0xFF7E3FEF), 1f to Color(0xFFA445D2))
     val LightGradient = Brush.linearGradient(listOf(Color(0xFFC4B2FF), Color(0xFFE8B4FF)))
     val Ring = listOf(Color(0xFF6A4BFF), Color(0xFFA86BFF), Color(0xFFE58BFF))
@@ -38,7 +41,8 @@ private val scheme = darkColorScheme(
     onSurfaceVariant = NyxelColors.TextMuted,
     surfaceContainerLow = NyxelColors.Panel, // bottom sheet
     surfaceContainerHigh = NyxelColors.PanelRaised, // dialogs
-    outline = NyxelColors.PanelBorder,
+    surfaceContainer = NyxelColors.PanelRaised, // menus
+    outline = NyxelColors.ControlBorder,
 )
 
 @Composable

@@ -2,6 +2,7 @@ package io.github.waydefu.nyxel.feature.library
 
 import io.github.waydefu.nyxel.core.*
 import io.github.waydefu.nyxel.testing.InMemoryDownloadStore
+import io.github.waydefu.nyxel.ui.RingStage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.launchIn
@@ -137,6 +138,22 @@ class LibraryTest {
         for (s in listOf(DownloadState.Running(null), DownloadState.Running(prog(1, Stage.MERGING)), DownloadState.Publishing)) {
             assertNull(ringFraction(s))
         }
+    }
+
+    @Test fun ringStagePerState() {
+        fun running(stage: Stage, f: Float? = 0.5f) = DownloadState.Running(prog(1, stage, f))
+        assertEquals(RingStage.WAITING, ringStage(DownloadState.Queued))
+        assertEquals(RingStage.WAITING, ringStage(DownloadState.Waiting))
+        assertEquals(RingStage.PAUSED, ringStage(DownloadState.Paused))
+        assertEquals(RingStage.DOWNLOADING, ringStage(running(Stage.DOWNLOADING)))
+        assertEquals(RingStage.PROCESSING, ringStage(running(Stage.MERGING)))
+        assertEquals(RingStage.PROCESSING, ringStage(running(Stage.CONVERTING)))
+        assertEquals(RingStage.PROCESSING, ringStage(running(Stage.EMBEDDING)))
+        assertEquals(RingStage.SAVING, ringStage(DownloadState.Publishing))
+        // Nobody knows how far: just started, no size from the site, updating yt-dlp.
+        assertEquals(RingStage.UNKNOWN, ringStage(DownloadState.Running(null)))
+        assertEquals(RingStage.UNKNOWN, ringStage(DownloadState.Running(prog(1, f = null).copy(bytesTotal = null))))
+        assertEquals(RingStage.UNKNOWN, ringStage(running(Stage.UPDATING_ENGINE)))
     }
 
     @Test fun transferTextLeavesOutTheUnknown() {

@@ -6,6 +6,7 @@ import io.github.waydefu.nyxel.core.DownloadId
 import io.github.waydefu.nyxel.core.FailureKind
 import io.github.waydefu.nyxel.core.MediaKind
 import io.github.waydefu.nyxel.core.Stage
+import io.github.waydefu.nyxel.ui.RingStage
 
 data class LibraryUiState(
     /** Active records (oldest first) followed by failed ones (newest first). */
@@ -56,6 +57,19 @@ fun ringFraction(state: DownloadState): Float? {
     if (p.stage != Stage.DOWNLOADING) return null
     val f = p.fraction ?: p.bytesTotal?.takeIf { it > 0 }?.let { (p.bytesDone ?: 0L).toFloat() / it }
     return f?.coerceIn(0f, 1f)
+}
+
+/** Which ring the item shows; [ringFraction] fills it. */
+fun ringStage(state: DownloadState): RingStage = when (state) {
+    DownloadState.Queued, DownloadState.Waiting -> RingStage.WAITING
+    DownloadState.Paused -> RingStage.PAUSED
+    DownloadState.Publishing -> RingStage.SAVING
+    is DownloadState.Running -> when (state.progress?.stage) {
+        Stage.MERGING, Stage.CONVERTING, Stage.EMBEDDING -> RingStage.PROCESSING
+        Stage.DOWNLOADING, Stage.UPDATING_ENGINE, null ->
+            if (ringFraction(state) == null) RingStage.UNKNOWN else RingStage.DOWNLOADING
+    }
+    is DownloadState.Failed, is DownloadState.Completed, DownloadState.Cancelled -> RingStage.WAITING // these show no ring
 }
 
 fun DownloadRecord.mimeHint(): String = if (kind == MediaKind.AUDIO) "audio/*" else "video/*"
