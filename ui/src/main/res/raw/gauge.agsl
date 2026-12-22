@@ -153,7 +153,7 @@ float4 hole(float3 ro, float3 rd) {
 float4 trace(float2 uv) {
     float cp = cos(uCam.x), sp = sin(uCam.x), cy = cos(uCam.y), sy = sin(uCam.y);
     float3 f = -float3(sy * cp, -sp, cy * cp), rt = float3(cy, 0.0, -sy), up = cross(rt, f);
-    float3 ro = -f * 6.0 - up * 0.045, rd = normalize(f * 4.62 + rt * uv.x + up * uv.y);
+    float3 ro = -f * 6.0 - up * 0.045, rd = normalize(f * 4.5 + rt * uv.x + up * uv.y);
     float mid = -dot(ro, rd);
     float t = mid - 1.35, cover = 0.0, id = 0.0;
     for (int i = 0; i < 56; i++) {
@@ -172,7 +172,7 @@ float4 trace(float2 uv) {
     float glow = near(w) * (0.10 * exp(-dr * 15.0) + 0.028 * exp(-dr * 7.0)) * (1.0 - 0.75 * uHold) * (1.0 + 2.5 * uFlash);
     float3 bloom = tone(w) * glow * (cover > 0.5 ? 0.5 : 1.0) + float3(0.28, 0.10, 0.80) * uPower * 0.10 * exp(-r * r * 3.2) * (1.0 - g.a);
     float2 edge = float2(abs(uv.x), abs(uv.y) * uRes.x / uRes.y);
-    c.rgb += bloom * smoothstep(1.0, 0.72, length(edge * edge * edge));       // gone before the picture's border
+    c.rgb += bloom * smoothstep(1.0, 0.30, length(edge * edge));  // gone before the picture's border
     c.rgb = c.rgb / (1.0 + max(c.r, max(c.g, c.b)) * 0.25) * 1.12;
     c.rgb = pow(clamp(c.rgb, 0.0, 1.0), float3(0.4545));
     c.a = clamp(c.a + max(c.r, max(c.g, c.b)) * (1.0 - c.a), 0.0, 1.0);
