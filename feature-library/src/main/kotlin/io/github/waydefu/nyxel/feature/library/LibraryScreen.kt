@@ -27,6 +27,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -45,22 +46,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.waydefu.nyxel.core.DownloadRecord
 import io.github.waydefu.nyxel.core.DownloadState
 import io.github.waydefu.nyxel.core.isCancellable
 import io.github.waydefu.nyxel.ui.BilingualText
+import io.github.waydefu.nyxel.ui.Gauge3d
 import io.github.waydefu.nyxel.ui.MinTouch
 import io.github.waydefu.nyxel.ui.NyxelColors
 import io.github.waydefu.nyxel.ui.ProgressRing
@@ -132,49 +134,54 @@ fun LibraryScreen(
     }
 }
 
-/** SPEC §9: total speed as the big number, then a cell each for running and paused/waiting. */
+/** SPEC §9: total speed as the big number, how many are running and waiting, and the 3D gauge for all of them together. */
 @Composable
 private fun SpeedPanel(state: LibraryUiState) {
     val shape = RoundedCornerShape(20.dp)
-    Column(
+    // At large font sizes the numbers need the whole width.
+    val showGauge = LocalDensity.current.fontScale <= 1.4f
+    Row(
         Modifier.fillMaxWidth().clip(shape).background(NyxelColors.PanelRaised.copy(alpha = 0.72f))
-            .border(1.dp, NyxelColors.PanelBorder, shape).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .border(1.dp, NyxelColors.PanelBorder, shape).padding(start = 16.dp, top = 12.dp, end = if (showGauge) 6.dp else 16.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.semantics(mergeDescendants = true) {}) {
-            Label(stringResource(R.string.total_speed), stringResource(R.string.total_speed_en))
-            BigNumber(formatSpeed(state.totalSpeedBps), 38.sp)
+        Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Label(stringResource(R.string.total_speed), stringResource(R.string.total_speed_en))
+                BigNumber(formatSpeed(state.totalSpeedBps))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Count(state.runningCount, stringResource(R.string.count_running))
+                Count(state.waitingCount, stringResource(R.string.count_waiting))
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CountCell(state.runningCount, stringResource(R.string.count_running), stringResource(R.string.count_running_en), Modifier.weight(1f))
-            CountCell(state.waitingCount, stringResource(R.string.count_waiting), stringResource(R.string.count_waiting_en), Modifier.weight(1f))
-        }
+        if (showGauge) Gauge3d(gaugeInput(state), Modifier.weight(1.15f).widthIn(max = 200.dp))
     }
 }
 
 @Composable
-private fun CountCell(count: Int, zh: String, en: String, modifier: Modifier) {
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        modifier.clip(shape).background(NyxelColors.Panel).border(1.dp, NyxelColors.PanelBorder, shape)
-            .padding(horizontal = 12.dp, vertical = 8.dp).semantics(mergeDescendants = true) {},
-    ) {
-        Label(zh, en)
-        if (count > 0) BigNumber("$count", 24.sp) else Text("0", style = numberStyle(24.sp), color = NyxelColors.TextMuted)
-    }
+private fun Count(count: Int, label: String) = Row(
+    Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp),
+) {
+    val color = if (count > 0) NyxelColors.Text else NyxelColors.TextMuted
+    Text(label, style = MaterialTheme.typography.bodyMedium, color = NyxelColors.TextMuted)
+    Text("$count", style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "lnum, tnum"), fontWeight = FontWeight.Bold, color = color)
 }
 
 @Composable
 private fun Label(zh: String, en: String) =
     BilingualText(zh, en, style = MaterialTheme.typography.labelMedium, color = NyxelColors.TextMuted)
 
+/** Lining figures of equal width: the speed changes twice a second and must not wobble. One line, smaller if it has to be. */
 @Composable
-private fun BigNumber(text: String, size: TextUnit) = Text(text, style = numberStyle(size).copy(brush = NyxelColors.LightGradient))
-
-/** Lining figures of equal width: the speed changes twice a second and must not wobble. */
-@Composable
-private fun numberStyle(size: TextUnit): TextStyle = MaterialTheme.typography.headlineLarge
-    .copy(fontSize = size, lineHeight = size * 1.15f, fontWeight = FontWeight.Bold, fontFeatureSettings = "lnum, tnum")
+private fun BigNumber(text: String) = Text(
+    text,
+    style = MaterialTheme.typography.headlineLarge.copy(
+        lineHeight = 1.15.em, fontWeight = FontWeight.Bold, fontFeatureSettings = "lnum, tnum", brush = NyxelColors.LightGradient,
+    ),
+    maxLines = 1,
+    autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 34.sp, stepSize = 1.sp),
+)
 
 @Composable
 private fun Tabs(selected: Int, state: LibraryUiState, onSelect: (Int) -> Unit) {

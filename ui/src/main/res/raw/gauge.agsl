@@ -1,0 +1,191 @@
+// Nyxel's gauge: the brand mark (a two-armed galaxy falling into a black hole) as real geometry inside a machined ring.
+// AGSL, one pass, no textures; the app puts "const int SAMPLES = n;" (per pixel, 2 or 4) in front.
+// Output is premultiplied, so the panel shows through. Units: ring radius = 1, disc normal = +z.
+uniform float2 uRes;
+uniform float uLit;    // progress in blocks, 0..24
+uniform float uSpin;   // turn of the disc (rad)
+uniform float uPower;  // 0 cold, 1 feeding
+uniform float uTilt;   // swing of the inner hoop (rad), 0 lies flat
+uniform float uFlash;  // a finished download, 1 fading to 0
+uniform float uHold;   // 1 while everything is paused or waiting
+uniform float2 uCam;   // pitch, yaw (rad)
+
+const float TAU = 6.2831853;
+const float N = 24.0;
+const float RS = 0.105;                       // Schwarzschild radius: the shadow looks 2.6 times as large
+const float3 KEY = float3(-0.52, 0.60, 0.608);
+
+float2 turn(float2 p, float a) { float c = cos(a), s = sin(a); return float2(c * p.x - s * p.y, s * p.x + c * p.y); }
+float box(float2 q, float2 b) { q = abs(q) - b; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); }
+float box3(float3 q, float3 b) { q = abs(q) - b; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0); }
+float turns(float2 p) { return fract(atan(p.x, p.y) / TAU); }           // clockwise from the top, 0..1
+float lit(float w) { return clamp(uLit - floor(w * N), 0.0, 1.0); }
+float near(float w) {                         // the same without steps, for light that spreads
+    float x = w * N - 0.5, i = floor(x);
+    return mix(clamp(uLit - mod(i + N, N), 0.0, 1.0), clamp(uLit - mod(i + 1.0, N), 0.0, 1.0), smoothstep(0.0, 1.0, x - i));
+}
+float3 tone(float w) {                        // blue to pink along the way, and round the top without a seam
+    float3 c = mix(float3(0.15, 0.08, 1.0), float3(0.80, 0.22, 1.0), smoothstep(0.0, 1.0, w < 0.96 ? w / 0.96 : (1.0 - w) / 0.04));
+    return mix(c, float3(0.30, 0.24, 0.62), uHold);
+}
+
+float3 heat(float r) {                        // brand violets, hot at the inner edge
+    float3 c = mix(float3(1.0, 0.80, 1.0), float3(0.60, 0.26, 1.0), smoothstep(0.26, 0.42, r));
+    return mix(c, float3(0.13, 0.05, 0.62), smoothstep(0.40, 0.74, r));
+}
+
+// Blocks standing in a channel: a lit one is raised, an unlit one is sunk. Told apart without colour.
+float blocks(float3 p, float w) {
+    float r = length(p.xy) - 1.0, a = (fract(w * N) - 0.5) * TAU / N;
+    float z = p.z - 0.015 - 0.055 * lit(w);
+    float d = box3(float3(a, r, z), float3(0.098, 0.058, 0.055));
+    d = max(d, (abs(r) + z - 0.098) * 0.7071);
+    return max(d, -box3(float3(a, r, z - 0.055), float3(0.076, 0.017, 0.020)));       // the slit the light leaves through
+}
+
+float body(float3 p, float w) {
+    float r = length(p.xy);
+    float d = box(float2(r - 1.005, p.z + 0.075), float2(0.150, 0.075));
+    d = max(d, (abs(r - 1.005) + p.z - 0.115) * 0.7071);                 // chamfer
+    d = max(d, -box(float2(r - 1.0, p.z), float2(0.072, 0.075)));        // channel
+    float a = (fract(w * 72.0 + 0.5) - 0.5) * TAU / 72.0 * r, major = step(abs(fract(w * 12.0 + 0.5) - 0.5), 0.09);
+    return max(d, -box(float2(a, r - 1.128), float2(0.0045 + 0.003 * major, 0.013 + 0.010 * major)) - step(p.z, -0.05));
+}
+
+float hoop(float3 p) {
+    p.yz = turn(p.yz, uTilt);
+    float r = length(p.xy);
+    float d = box(float2(r - 0.812, p.z), float2(0.013, 0.020));
+    float a = (fract(turns(p.xy) * 2.0 + 0.5) - 0.5) * TAU / 2.0 * r;
+    return min(d, box3(float3(a, r - 0.812, p.z), float3(0.055, 0.022, 0.028)));
+}
+
+float2 map(float3 p) {
+    float w = turns(p.xy);
+    float2 h = float2(body(p, w), 1.0);
+    float b = blocks(p, w), g = hoop(p);
+    if (b < h.x) h = float2(b, 2.0);
+    if (g < h.x) h = float2(g, 3.0);
+    return h;
+}
+
+float3 normal(float3 p) {
+    float2 e = float2(0.0012, -0.0012);
+    return normalize(e.xyy * map(p + e.xyy).x + e.yyx * map(p + e.yyx).x + e.yxy * map(p + e.yxy).x + e.xxx * map(p + e.xxx).x);
+}
+
+float3 studio(float3 d, float rough) {
+    float w = 0.05 + rough * 0.5;
+    float soft = smoothstep(0.84 - w, 0.90 + w * 0.6, dot(d, KEY));
+    float strip = smoothstep(0.10 + w, 0.02, abs(d.x - 0.74)) * smoothstep(-0.4, 0.6, d.y + d.z);
+    return float3(0.010, 0.008, 0.018) + float3(0.040, 0.034, 0.070) * smoothstep(-0.2, 1.0, d.y)
+         + float3(0.92, 0.88, 1.0) * soft * mix(2.2, 0.8, rough) + float3(0.42, 0.30, 0.85) * strip * mix(0.7, 0.22, rough);
+}
+
+float3 ringShade(float3 p, float3 rd, float id) {
+    float3 n = normal(p), r = reflect(rd, n);
+    float rad = length(p.xy), w = turns(p.xy), l = lit(w);
+    float fr = pow(1.0 - max(-dot(n, rd), 0.0), 5.0), nl = max(dot(n, KEY), 0.0);
+    float ao = clamp(0.35 + map(p + n * 0.05).x * 13.0, 0.0, 1.0);
+    float sh = smoothstep(0.0, 0.035, map(p + KEY * 0.07).x);
+    float3 f0 = id > 2.5 ? float3(0.20, 0.17, 0.30) : id > 1.5 ? float3(0.052, 0.046, 0.072) : float3(0.042, 0.037, 0.060);
+    float rough = id > 2.5 ? 0.25 : 0.55;
+    float3 c = studio(r, rough) * (f0 * 1.5 + fr * 0.22) * mix(0.3, 1.0, sh) + f0 * nl * mix(0.15, 1.0, sh) * 0.40;
+    float facing = max(dot(n.xy, normalize(float2(-0.65, 0.76))), 0.0);
+    c += f0 * 1.6 * pow(facing, 5.0) * (1.0 - abs(n.z)) ;                // cut edges glint towards the key
+    // light from the disc on everything that faces the centre, and from the lit blocks on the channel
+    float3 q = -p / max(length(p), 1e-3);
+    c += float3(0.30, 0.12, 0.85) * uPower * max(dot(n, q), 0.0) * 0.26;
+    if (id < 1.5) c += tone(w) * near(w) * exp(-abs(rad - 1.0) * 18.0) * 0.16;
+    if (id > 1.5 && id < 2.5) {
+        float a = abs(fract(w * N) - 0.5);
+        float3 hue = tone((floor(w * N) + 0.5) / N);
+        float slit = smoothstep(0.021, 0.017, abs(rad - 1.0)) * smoothstep(0.315, 0.300, a) * step(0.02, p.z);
+        float core = smoothstep(0.016, 0.0, abs(rad - 1.0));
+        c = mix(c, float3(0.006, 0.005, 0.010), slit) + slit * l * mix(hue, float3(1.0), 0.55 * core) * (2.3 - 1.3 * uHold + 1.6 * uFlash);
+        c += hue * l * exp(-abs(rad - 1.0) * 42.0) * 0.30 * (1.0 - slit) * smoothstep(0.42, 0.30, a) * step(0.02, p.z) * max(n.z, 0.0);
+        if (slit > 0.5) ao = 1.0;
+    }
+    return c * ao;
+}
+
+// Emission and cover of the disc where a ray crosses its plane.
+float4 disc(float2 q, float3 v) {
+    float r = length(q);
+    if (r < 0.24 || r > 0.78) return float4(0.0);
+    float a = atan(q.y, q.x) + uSpin, k = log(r / 0.25) * 2.9;
+    float arm = pow(0.5 + 0.5 * cos(2.0 * (a + k)), 2.6);
+    float fine = 0.5 + 0.5 * sin(8.0 * (a + k * 1.04) + 1.5 * sin(r * 21.0 - a * 2.0)), grain = 0.86 + 0.14 * sin(a * 14.0 + k * 13.0 + r * 40.0);
+    float d = mix(0.10, 1.0, arm) * mix(0.62, 1.0, fine) * grain * smoothstep(0.24, 0.285, r) * smoothstep(0.78, 0.46, r);
+    float beam = 1.0 + 0.55 * dot(normalize(float2(q.y, -q.x)), normalize(v.xy + 1e-4)) * -1.0;   // the side coming closer is brighter
+    float e = mix(0.16, 1.55, uPower) * (1.0 + 1.2 * uFlash);
+    return float4(heat(r) * d * beam * e, clamp(d * 1.1, 0.0, 0.92));
+}
+
+// The ray bends past the hole, so the far side of the disc shows above and below its shadow.
+float4 hole(float3 ro, float3 rd) {
+    float b = dot(ro, rd);
+    float t = -b - sqrt(max(b * b - dot(ro, ro) + 0.81, 0.0));
+    float3 p = ro + rd * t, v = rd;
+    if (length(ro - rd * b) > 0.86) return float4(0.0);
+    float3 x = cross(p, v);
+    float h2 = dot(x, x), near = 9.0;
+    float4 c = float4(0.0);
+    for (int i = 0; i < 40; i++) {
+        float r = length(p), dt = clamp(r * 0.13, 0.018, 0.075);
+        near = min(near, r);
+        if (r < RS) { c.a = 1.0; break; }
+        if (r > 0.95) break;
+        v += -1.5 * RS * h2 * p / (r * r * r * r * r) * dt;
+        float3 q = p + v * dt;
+        if (p.z * q.z < 0.0) {
+            float4 s = disc(mix(p.xy, q.xy, p.z / (p.z - q.z)), v);
+            c.rgb += s.rgb * (1.0 - c.a);
+            c.a += s.a * (1.0 - c.a);
+        }
+        p = q;
+    }
+    float ring = exp(-pow((near - RS * 1.50) / 0.012, 2.0));              // light that nearly fell in
+    c.rgb += float3(1.0, 0.86, 1.0) * ring * mix(0.10, 0.9, uPower) * (near < RS * 1.02 ? 0.0 : 1.0);
+    return c;
+}
+
+float4 trace(float2 uv) {
+    float cp = cos(uCam.x), sp = sin(uCam.x), cy = cos(uCam.y), sy = sin(uCam.y);
+    float3 f = -float3(sy * cp, -sp, cy * cp), rt = float3(cy, 0.0, -sy), up = cross(rt, f);
+    float3 ro = -f * 6.0 - up * 0.045, rd = normalize(f * 4.62 + rt * uv.x + up * uv.y);
+    float mid = -dot(ro, rd);
+    float t = mid - 1.35, cover = 0.0, id = 0.0;
+    for (int i = 0; i < 56; i++) {
+        float2 h = map(ro + rd * t);
+        id = h.y;
+        if (h.x < 0.0014) { cover = 1.0; break; }
+        t += h.x * 0.9;
+        if (t > mid + 1.35) break;
+    }
+    float4 g = hole(ro, rd), m = float4(0.0);
+    if (cover > 0.5) m = float4(ringShade(ro + rd * t, rd, id), 1.0);
+    float4 c = t < mid || cover < 0.5 ? m + g * (1.0 - m.a) : g + m * (1.0 - g.a);
+    // glow on the ring's plane, around the lit blocks and the disc
+    float3 q = ro + rd * ((0.05 - ro.z) / rd.z);
+    float r = length(q.xy), w = turns(q.xy), dr = abs(r - 1.0);
+    float glow = near(w) * (0.10 * exp(-dr * 15.0) + 0.028 * exp(-dr * 7.0)) * (1.0 - 0.75 * uHold) * (1.0 + 2.5 * uFlash);
+    float3 bloom = tone(w) * glow * (cover > 0.5 ? 0.5 : 1.0) + float3(0.28, 0.10, 0.80) * uPower * 0.10 * exp(-r * r * 3.2) * (1.0 - g.a);
+    float2 edge = float2(abs(uv.x), abs(uv.y) * uRes.x / uRes.y);
+    c.rgb += bloom * smoothstep(1.0, 0.72, length(edge * edge * edge));       // gone before the picture's border
+    c.rgb = c.rgb / (1.0 + max(c.r, max(c.g, c.b)) * 0.25) * 1.12;
+    c.rgb = pow(clamp(c.rgb, 0.0, 1.0), float3(0.4545));
+    c.a = clamp(c.a + max(c.r, max(c.g, c.b)) * (1.0 - c.a), 0.0, 1.0);
+    return float4(min(c.rgb, float3(c.a)), c.a);
+}
+
+half4 main(float2 at) {
+    float4 c = float4(0.0);
+    for (int i = 0; i < SAMPLES; i++) {
+        float k = float(i), side = mod(k, 2.0) * 2.0 - 1.0;                   // two on a diagonal, or four in a turned square
+        float2 o = SAMPLES == 2 ? float2(0.25, 0.25) * side : float2(mod(k, 2.0) * 0.5 - 0.375 + floor(k * 0.5) * 0.25, floor(k * 0.5) * 0.5 - 0.125 - mod(k, 2.0) * 0.25);
+        float2 uv = ((at + o) * 2.0 - uRes) / uRes.x;
+        c += trace(float2(uv.x, -uv.y));
+    }
+    return half4(c / float(SAMPLES));
+}

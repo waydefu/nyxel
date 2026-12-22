@@ -6,9 +6,7 @@
     <string name="total_speed">總速度</string>
     <string name="total_speed_en">Speed</string>
     <string name="count_running">下載中</string>
-    <string name="count_running_en">Active</string>
     <string name="count_waiting">暫停／等待</string>
-    <string name="count_waiting_en">Waiting</string>
     <string name="stage_downloading">下載中</string>
     <string name="stage_merging">合併中</string>
     <string name="stage_converting">轉檔中</string>

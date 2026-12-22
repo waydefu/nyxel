@@ -29,7 +29,7 @@
 | 模組 | 類型 | 職責 | 可依賴 |
 |---|---|---|---|
 | `:core` | Kotlin/JVM（無 Android） | 領域型別、介面（port）、純規則：`SourceUrl`、`DownloadState` 轉移、`FileNames`、`Redactor`、`FailureKind` | 只有 coroutines |
-| `:ui` | Android library | Compose 主題（SPEC §9 色票、字體）、共用元件（磚塊、進度環）、`FailureKind` → 文字資源 | `:core` |
+| `:ui` | Android library | Compose 主題（SPEC §9 色票、字體）、共用元件（磚塊、進度環、立體儀表）、`FailureKind` → 文字資源 | `:core` |
 | `:engine-ytdlp` | Android library | `MediaEngine` 的實作；yt-dlp 參數組裝、JSON 解析、錯誤對應、引擎更新 | `:core`、`youtubedl-android` |
 | `:data` | Android library | `DownloadStore`（Room）、`SettingsStore`、`MediaLibrary`（MediaStore）、`AppLog`（本機滾動紀錄與匯出）、縮圖載入 | `:core` |
 | `:download` | Android library | `DownloadController` 的實作；`DownloadWorker`、`EngineUpdateWorker`、佇列排程、通知 | `:core`、`:ui`（文字資源） |
