@@ -11,9 +11,9 @@
 - 遠端還留著已合併的 `phase1/share-ui`、`phase1/library`、`phase1/app-wiring` 分支，可以刪（等維護者決定）。
 - **0.2.0**：[v0.2.0](https://github.com/waydefu/nyxel/releases/tag/v0.2.0)（pre-release，2026-12-22）已發布，維護者手機已從 v0.1.0 覆蓋更新。可靠性與介面整批修正。重點：分段缺漏不再存成「已完成」；存檔中不能取消；暫存檔跟紀錄一起清；HTTP 403 自動更新 yt-dlp 並重試一次；整個下載一個進度；下載前檢查空間；release 版用 R8 移除沒用到的程式（不改名）；資料庫 schema 匯出到 `data/schemas/`。設計理由寫在 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §5、§9。
 - **0.2.0 的介面第二批（2026-12-22）**：總速度面板右側改成立體黑洞儀表（SPEC §9，AGSL，沒有新函式庫）；每種狀態的圓環形狀不同；已完成項目有「⋮」選單（開啟、分享、刪除）；格式選單固定影片在前；「貼上網址」從第 2 期提前。儀表在手機上的流暢度與耗電還沒量過（清單 U3）。
-- **E9 還沒完整通過**：v0.2.0 是先發布再裝到手機測的（正式金鑰只在 GitHub，沒有標籤就沒有可以覆蓋安裝的檔案）。覆蓋更新後，讀取、影片合併、MP3 轉檔都正常；從清空資料開始的首次解壓 Python 與更新 yt-dlp 還沒驗到。
+- **E9 還沒完整通過**：v0.2.0 是先發布再裝到手機測的（只有 GitHub 的發布流程會用正式金鑰簽章，沒有標籤就沒有可以覆蓋安裝的檔案）。覆蓋更新後，讀取、影片合併、MP3 轉檔都正常；從清空資料開始的首次解壓 Python 與更新 yt-dlp 還沒驗到。
 - **App 從本倉庫更新 yt-dlp**：2026-12-22 已發布 2026.12.12。之後每次要給 App 新版，都到 Actions 跑一次「yt-dlp for the app」，做法見 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §8。
-- **讀取影片資訊仍然慢**：YouTube 播放器換版後的第一次約 12 秒，有快取時約 4–5 秒；數字與原因在 [docs/DEVICE_CHECKLIST.md](docs/DEVICE_CHECKLIST.md) §紀錄。怎麼改由維護者決定。
+- **讀取影片資訊仍然慢**：沒有快取時（播放器換版、快取過期後的第一次）約 12 秒，有快取時約 4–5 秒，是在 Termux 量的，不經過 App；數字與原因在 [docs/DEVICE_CHECKLIST.md](docs/DEVICE_CHECKLIST.md) §紀錄。怎麼改由維護者決定。
 - **main 上還沒發布的改動**：刪除已完成項目時，「一併刪除檔案」預設勾選。
 
 ## 實機驗收還差什麼
