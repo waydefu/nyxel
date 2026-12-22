@@ -1,4 +1,4 @@
-# 交接（2026-12-18）
+# 交接（2026-12-22）
 
 下個會話從這裡接手。本檔只記「現在在哪、下一步做什麼」；規則看 [AGENTS.md](AGENTS.md)，產品決策看 [docs/SPEC.md](docs/SPEC.md)。內容過時就改本檔，不另開新檔。
 
@@ -9,13 +9,15 @@
 - 實機上整條流程已跑通一次（2026-12-07）：YouTube App 分享 → 格式視窗 → 點 240 → 背景下載 → 完成通知 → 主畫面「已完成」分頁出現該項。結果已寫進 [docs/DEVICE_CHECKLIST.md](docs/DEVICE_CHECKLIST.md) §紀錄。
 - 發布：[v0.1.0](https://github.com/waydefu/nyxel/releases/tag/v0.1.0)（pre-release，2026-12-18）由 `release.yml` 在推 tag 時編譯、用正式金鑰簽章並發布（#24）；CI 每次也會留一份 debug APK（#23，14 天）。流程與金鑰保管見 `.claude/skills/nyxel-build/SKILL.md` §Releasing。維護者手機已改裝這個正式簽章版（先移除了 debug 版，App 內資料已清空）；之後的實機驗收用正式版做，下一版調高 `versionCode`／`versionName` 後可直接覆蓋更新。
 - 遠端還留著已合併的 `phase1/share-ui`、`phase1/library`、`phase1/app-wiring` 分支，可以刪（等維護者決定）。
+- **0.2.0（尚未發布）**：可靠性與介面整批修正，版本號已調成 0.2.0／versionCode 2。重點：分段缺漏不再存成「已完成」；存檔中不能取消；暫存檔跟紀錄一起清；HTTP 403 自動更新 yt-dlp 並重試一次；整個下載一個進度；下載前檢查空間；release 版用 R8 移除沒用到的程式（不改名）；資料庫 schema 匯出到 `data/schemas/`。設計理由寫在 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §5、§9。
+- **發布 0.2.0 之前一定要在手機上跑 E9**（正式版、清空資料）：R8 是第一次開，解壓 Python、更新 yt-dlp、合併與轉檔只有 arm64 實機能完整驗到。通過後再推 tag `v0.2.0`。
 
 ## 實機驗收還差什麼
 
-已通過：E1–E4、S1–S3。部分：D2（只測影片）、Q4（只看到完成通知）。還沒測：E5–E8、D1、D3、S4–S5、Q1–Q3、L1–L5、U1。
+已通過：E1–E4、S1–S3。部分：D2（只測影片）、Q4（只看到完成通知）。還沒測：E5–E10、D1、D3、S4–S5、Q1–Q3、Q5–Q6、L1–L6、U1–U2。
 
 - 第 1 期驗收條件是「YouTube 影片、音樂各一支成功」：音樂（MP3，E6）是最優先的一項。
-- 新功能各自的項目：設定頁 E2／E8／D3、縮圖 S5／L5、字型 U1。
+- 新功能各自的項目：設定頁 E2／E8／D3、縮圖 S5／L5、字型 U1、0.2.0 的 E7／E9／E10／Q5／Q6／L6／U2。
 - U1 要特別看中文：App 沒有內附中文襯線字，中文靠系統 serif 字（Noto Serif CJK）遞補；若實機上中文變成黑體或缺字，再決定是否內附 Noto Serif TC（約 +10 MB）。
 - 全部跑完、寫回 §紀錄 → 第 1 期驗收 → 才進第 2 期。
 
