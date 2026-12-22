@@ -39,7 +39,7 @@ class YtDlpEngine internal constructor(
         infoCache = ProbeInfoCache(File(context.applicationContext.cacheDir, "probe-info")),
     )
 
-    // The weekly worker and the settings button may update at the same time; the library rewrites one directory.
+    // The weekly worker and the settings button may update at the same time; both replace one file.
     private val updateLock = Mutex()
 
     /** Pre-warms Python/yt-dlp extraction and sweeps expired probe cache files in the background. */
@@ -104,7 +104,7 @@ class YtDlpEngine internal constructor(
     override suspend fun update(): Outcome<EngineUpdate> = updateLock.withLock {
         guard {
             val from = runCatching { runner.version() }.getOrNull()
-            val changed = runner.updateStable()
+            val changed = runner.update(from)
             EngineUpdate(from = from, to = runner.version(), changed = changed)
         }
     }

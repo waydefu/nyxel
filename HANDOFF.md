@@ -11,6 +11,7 @@
 - 遠端還留著已合併的 `phase1/share-ui`、`phase1/library`、`phase1/app-wiring` 分支，可以刪（等維護者決定）。
 - **0.2.0（尚未發布）**：可靠性與介面整批修正，版本號已調成 0.2.0／versionCode 2。重點：分段缺漏不再存成「已完成」；存檔中不能取消；暫存檔跟紀錄一起清；HTTP 403 自動更新 yt-dlp 並重試一次；整個下載一個進度；下載前檢查空間；release 版用 R8 移除沒用到的程式（不改名）；資料庫 schema 匯出到 `data/schemas/`。設計理由寫在 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §5、§9。
 - **發布 0.2.0 之前一定要在手機上跑 E9**（正式版、清空資料）：R8 是第一次開，解壓 Python、更新 yt-dlp、合併與轉檔只有 arm64 實機能完整驗到。通過後再推 tag `v0.2.0`。
+- **App 改從本倉庫更新 yt-dlp**：合併後、發布 0.2.0 之前，先到 Actions 跑一次「yt-dlp for the app」，否則 App 按更新會顯示網路中斷。之後每次要給 App 新版都跑一次，做法見 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §8。
 
 ## 實機驗收還差什麼
 

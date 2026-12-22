@@ -1,0 +1,70 @@
+name: yt-dlp for the app
+# The app installs yt-dlp only from this repository's `yt-dlp` release (docs/ARCHITECTURE.md §8). Running this by hand is
+# what releases a version to it: Actions → "yt-dlp for the app" → Run workflow. To take a bad version back, run it again
+# with the older version. On a pull request it only tries out the download and the checks.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "yt-dlp version, for example 2026.12.12 (empty: the newest)"
+        required: false
+        type: string
+  pull_request:
+    paths: [".github/workflows/yt-dlp.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: yt-dlp-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  fetch:
+    name: fetch and check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Download from yt-dlp and check it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          test -n "$VERSION" || VERSION=$(gh release view --repo yt-dlp/yt-dlp --json tagName --jq .tagName)
+          # The same rule as in YtDlpUpdater.kt; the app refuses anything else.
+          [[ "$VERSION" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$ ]] || { echo "not a version: $VERSION"; exit 1; }
+          mkdir in out
+          gh release download "$VERSION" --repo yt-dlp/yt-dlp --dir in --pattern yt-dlp --pattern SHA2-256SUMS
+          sha256=$(sha256sum in/yt-dlp | cut -d' ' -f1)
+          grep -qx "$sha256  yt-dlp" in/SHA2-256SUMS || { echo "checksum differs from yt-dlp's own list"; exit 1; }
+          test "$(python3 in/yt-dlp --version)" = "$VERSION"
+          cp in/yt-dlp "out/yt-dlp-$VERSION"
+          printf '{"version": "%s", "sha256": "%s"}\n' "$VERSION" "$sha256" | tee out/latest.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: yt-dlp
+          path: out/
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    name: publish
+    needs: fetch
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read # the file the first job checked
+      contents: write # create the `yt-dlp` release once and upload to it; nothing else is written
+    steps:
+      - name: Upload to the yt-dlp release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --name yt-dlp --dir out
+          # A pre-release that is never "latest": the app's own releases keep that place.
+          gh release view yt-dlp >/dev/null 2>&1 || gh release create yt-dlp --prerelease --latest=false --target main \
+            --title "yt-dlp（夜影的下載元件）" \
+            --notes "夜影 App 從這裡更新下載元件，不需要自己下載。檔案原封不動取自 https://github.com/yt-dlp/yt-dlp （Unlicense），發布前核對過 SHA-256。"
+          # The list goes last: it must never name a file that is not there yet.
+          gh release upload yt-dlp out/yt-dlp-* --clobber
+          gh release upload yt-dlp out/latest.json --clobber

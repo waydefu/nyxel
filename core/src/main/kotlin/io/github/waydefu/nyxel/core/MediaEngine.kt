@@ -18,7 +18,7 @@ interface MediaEngine {
     /** Version reported by actually running the engine, so a broken Python/yt-dlp fails here. */
     suspend fun version(): Outcome<String>
 
-    /** Updates yt-dlp from its official release channel, then runs it again to prove the new version works. */
+    /** Installs the yt-dlp version released in this repository (SPEC §7), then runs it to prove that it works. */
     suspend fun update(): Outcome<EngineUpdate>
 }
 

@@ -42,7 +42,7 @@ class YtDlpEngineTest {
 
         override suspend fun warmUp() { warmedUp++ }
         override suspend fun version(): String = "2026.12.12"
-        override suspend fun updateStable(): Boolean = false
+        override suspend fun update(current: String?): Boolean = false
 
         override suspend fun run(
             args: List<String>,

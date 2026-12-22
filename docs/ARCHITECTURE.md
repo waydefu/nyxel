@@ -175,7 +175,7 @@ fun interface AuthProvider { suspend fun authFor(url: SourceUrl): AuthContext }
 
 ### yt-dlp 怎麼隔離
 
-`:engine-ytdlp` 對外只有一個 `class YtDlpEngine(...) : MediaEngine`，內部五個檔各管一件事：
+`:engine-ytdlp` 對外只有一個 `class YtDlpEngine(...) : MediaEngine`，內部各檔各管一件事：
 
 | 檔案 | 職責 | yt-dlp 或站點變動時 |
 |---|---|---|
@@ -183,7 +183,8 @@ fun interface AuthProvider { suspend fun authFor(url: SourceUrl): AuthContext }
 | `YtDlpInfoParser.kt` | 純函式 `parse(json: String): Outcome<MediaInfo>`，用 `kotlinx-serialization-json` 的 `JsonElement`（不用編譯器外掛） | JSON 欄位改了，改這個檔 |
 | `YtDlpErrorMapper.kt` | 純函式 `map(exitCode, stderr): Failure`，一張樣式對 `FailureKind` 的表 | 錯誤訊息改了，加一列 |
 | `YtDlpProgress.kt` | 純函式 `parse(line): EngineEvent.Progress?`，把 `--progress-template` 的一行與 `[Merger]` 等階段行轉成進度事件。先印一行計畫（要下載哪幾個檔、各多大），再把各檔進度合成整個下載的一個進度；也在這裡認出被略過的分段 | 進度樣板或階段標籤改了，改這個檔 |
-| `YtDlpRunner.kt` | 唯一呼叫 `youtubedl-android` 的地方：初始化、執行、進度回呼、中止、更新 | 函式庫 API 改了，改這個檔 |
+| `YtDlpRunner.kt` | 唯一呼叫 `youtubedl-android` 的地方：初始化、執行、進度回呼、中止 | 函式庫 API 改了，改這個檔 |
+| `YtDlpUpdater.kt` | 從本倉庫的 `yt-dlp` 發布頁換版本：核對、替換、跑不起來就還原。不用函式庫內建的更新，它不核對檔案，也會先刪掉舊檔 | 函式庫換了放 yt-dlp 的位置，改 `YtDlpRunner.kt` 傳入的路徑 |
 
 護欄：函式庫自己的資料型別不得出現在這個模組的 `public` 簽名上；CI 檢查 `com.yausername` 只出現在這個模組。功能模組拿到的是 `FormatChoice`（語意），不是 `-f` 字串，所以站點改版時介面那一側完全不用動。
 
@@ -338,7 +339,8 @@ data class Failure(val kind: FailureKind, val detail: String?, val retryable: Bo
 
 | 情況 | 流程 |
 |---|---|
-| 執行期的 yt-dlp（每週背景＋手動） | `MediaEngine.update()` 只從官方來源更新；更新後跑一次自我檢查（取版本、解析內建樣本）；結果與新舊版本寫進紀錄；失敗就標成 `ENGINE_BROKEN`，在設定頁顯示 |
+| 執行期的 yt-dlp（每週背景＋手動） | `MediaEngine.update()` 只安裝本倉庫 `yt-dlp` 發布頁上的版本，不連 yt-dlp 官方：讀 `latest.json`（版本＋SHA-256）→ 版本不同才下載 → 核對 SHA-256 → 換上去跑 `--version`，跑不起來就換回舊檔並回報 `ENGINE_BROKEN`。結果與新舊版本寫進紀錄 |
+| 放新版給 App（維護者） | GitHub → Actions →「yt-dlp for the app」→ Run workflow，版本留空就是最新版。流程從官方下載、核對官方的 SHA2-256SUMS、試跑，再放上發布頁。要退版就填舊版本再跑一次。沒有人按，App 就停在目前的版本；YouTube 改版後要記得來按 |
 | 升級 `youtubedl-android` 函式庫 | Dependabot PR → `scripts/record-fixtures.sh` 重錄樣本 → 解析與參數測試 → 實機清單的「引擎」段 → 合併 |
 | 網站改版或 HTTP 403 造成下載失敗 | App 自動更新 yt-dlp 並重試一次（探測與下載都會）。還不行就依序看：`YtDlpErrorMapper`（訊息有沒有被歸成 `UNKNOWN`）→ `YtDlpInfoParser`（欄位）→ `YtDlpArgs`（格式選擇）。三個檔都在 `:engine-ytdlp`，修正附上新的樣本檔當測試 |
 

@@ -17,7 +17,7 @@ internal class RunResult(val exitCode: Int, val out: String, val err: String)
 internal interface CommandRunner {
     suspend fun warmUp()
     suspend fun version(): String
-    suspend fun updateStable(): Boolean
+    suspend fun update(current: String?): Boolean
     suspend fun run(
         args: List<String>,
         processId: String? = null,
@@ -31,6 +31,8 @@ internal interface CommandRunner {
 internal class YtDlpRunner(context: Context) : CommandRunner {
     private val app = context.applicationContext
     private val cacheDir = File(app.cacheDir, "yt-dlp")
+    // Where the library unpacks its bundled yt-dlp and runs it from (YoutubeDL.init_ytdlp in 0.18.1).
+    private val updater = YtDlpUpdater(File(app.noBackupFilesDir, "youtubedl-android/yt-dlp/yt-dlp"))
     private val pluginDir = File(app.noBackupFilesDir, "yt-dlp-plugins")
     private val ytDlpInitLock = Mutex()
     private val ffmpegInitLock = Mutex()
@@ -67,10 +69,10 @@ internal class YtDlpRunner(context: Context) : CommandRunner {
         YoutubeDL.getInstance().execute(YoutubeDLRequest(emptyList()).addOption("--version")).out.trim()
     }
 
-    /** @return true when a new binary was installed, false when already up to date. */
-    override suspend fun updateStable(): Boolean = withContext(Dispatchers.IO) {
+    /** @return true when a new binary was installed, false when [current] is the released version. */
+    override suspend fun update(current: String?): Boolean = withContext(Dispatchers.IO) {
         ensureYtDlpInit()
-        YoutubeDL.getInstance().updateYoutubeDL(app, YoutubeDL.UpdateChannel.STABLE) == YoutubeDL.UpdateStatus.DONE
+        updater.update(current, ::version)
     }
 
     /**
