@@ -52,7 +52,7 @@ jobs:
           export NYXEL_KEYSTORE_FILE="$RUNNER_TEMP/nyxel-release.p12"
           trap 'rm -f "$NYXEL_KEYSTORE_FILE"' EXIT # also when the build fails
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$NYXEL_KEYSTORE_FILE"
-          ./gradlew --console=plain --no-daemon :app:assembleRelease
+          ./gradlew "-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8" --console=plain --no-daemon :app:assembleRelease
       - name: Verify signature
         run: |
           apk=app/build/outputs/apk/release/app-release.apk
