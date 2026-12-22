@@ -2,6 +2,7 @@ package io.github.waydefu.nyxel.feature.library
 
 import io.github.waydefu.nyxel.core.*
 import io.github.waydefu.nyxel.testing.InMemoryDownloadStore
+import io.github.waydefu.nyxel.ui.RingStage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.launchIn
@@ -34,6 +35,7 @@ private class Ctl : DownloadController {
     override suspend fun enqueue(request: DownloadRequest, media: MediaSnapshot): DownloadId = error("unused")
     override suspend fun retry(id: DownloadId) { calls += "retry ${id.value}" }
     override suspend fun cancel(id: DownloadId) { calls += "cancel ${id.value}" }
+    override suspend fun remove(id: DownloadId) { calls += "remove ${id.value}" }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -88,7 +90,7 @@ class LibraryTest {
         val v = vm(store)
         v.onEvent(LibraryEvent.Delete(DownloadId("a"), alsoFile = true))
         assertEquals(listOf(saved), lib.deleted)
-        assertTrue(store.all.isEmpty())
+        assertEquals(listOf("remove a"), ctl.calls)
     }
 
     @Test fun deleteWithFileErrKeepsRecordAndShowsError() = runTest {
@@ -96,7 +98,7 @@ class LibraryTest {
         val store = InMemoryDownloadStore(listOf(rec("a", DownloadState.Completed(saved))))
         val v = vm(store)
         v.onEvent(LibraryEvent.Delete(DownloadId("a"), alsoFile = true))
-        assertEquals(1, store.all.size)
+        assertTrue(ctl.calls.isEmpty())
         assertEquals(FailureKind.STORAGE_DENIED, v.state.value.deleteError)
         v.onEvent(LibraryEvent.DismissError)
         assertNull(v.state.value.deleteError)
@@ -106,7 +108,7 @@ class LibraryTest {
         val store = InMemoryDownloadStore(listOf(rec("a", DownloadState.Completed(saved))))
         vm(store).onEvent(LibraryEvent.Delete(DownloadId("a"), alsoFile = false))
         assertTrue(lib.deleted.isEmpty())
-        assertTrue(store.all.isEmpty())
+        assertEquals(listOf("remove a"), ctl.calls)
     }
 
     @Test fun speedFormatting() {
@@ -121,6 +123,7 @@ class LibraryTest {
         assertEquals(R.string.stage_merging, stageStringRes(DownloadState.Running(prog(1, Stage.MERGING))))
         assertEquals(R.string.stage_converting, stageStringRes(DownloadState.Running(prog(1, Stage.CONVERTING))))
         assertEquals(R.string.stage_embedding, stageStringRes(DownloadState.Running(prog(1, Stage.EMBEDDING))))
+        assertEquals(R.string.stage_updating_engine, stageStringRes(DownloadState.Running(prog(1, Stage.UPDATING_ENGINE))))
         assertEquals(R.string.stage_waiting, stageStringRes(DownloadState.Waiting))
         assertEquals(R.string.stage_queued, stageStringRes(DownloadState.Queued))
         assertEquals(R.string.stage_paused, stageStringRes(DownloadState.Paused))
@@ -130,5 +133,60 @@ class LibraryTest {
         assertEquals(0f, ringFraction(DownloadState.Queued))
         assertEquals(0.5f, ringFraction(DownloadState.Running(prog(1, f = 0.5f))))
         assertEquals(0.5f, ringFraction(DownloadState.Running(prog(1, f = null))))
+        assertEquals(0f, ringFraction(DownloadState.Paused))
+        // Busy without a known end: the ring turns instead of standing at 0 %.
+        for (s in listOf(DownloadState.Running(null), DownloadState.Running(prog(1, Stage.MERGING)), DownloadState.Publishing)) {
+            assertNull(ringFraction(s))
+        }
+    }
+
+    @Test fun ringStagePerState() {
+        fun running(stage: Stage, f: Float? = 0.5f) = DownloadState.Running(prog(1, stage, f))
+        assertEquals(RingStage.WAITING, ringStage(DownloadState.Queued))
+        assertEquals(RingStage.WAITING, ringStage(DownloadState.Waiting))
+        assertEquals(RingStage.PAUSED, ringStage(DownloadState.Paused))
+        assertEquals(RingStage.DOWNLOADING, ringStage(running(Stage.DOWNLOADING)))
+        assertEquals(RingStage.PROCESSING, ringStage(running(Stage.MERGING)))
+        assertEquals(RingStage.PROCESSING, ringStage(running(Stage.CONVERTING)))
+        assertEquals(RingStage.PROCESSING, ringStage(running(Stage.EMBEDDING)))
+        assertEquals(RingStage.SAVING, ringStage(DownloadState.Publishing))
+        // Nobody knows how far: just started, no size from the site, updating yt-dlp.
+        assertEquals(RingStage.UNKNOWN, ringStage(DownloadState.Running(null)))
+        assertEquals(RingStage.UNKNOWN, ringStage(DownloadState.Running(prog(1, f = null).copy(bytesTotal = null))))
+        assertEquals(RingStage.UNKNOWN, ringStage(running(Stage.UPDATING_ENGINE)))
+    }
+
+    @Test fun menuOffersOnlyWhatWorks() {
+        assertEquals(listOf(ItemAction.OPEN, ItemAction.SHARE, ItemAction.DELETE), itemActions(DownloadState.Completed(saved)))
+        for (s in listOf(
+            DownloadState.Failed(fail), DownloadState.Queued, DownloadState.Waiting, DownloadState.Running(null),
+            DownloadState.Paused, DownloadState.Publishing,
+        )) {
+            assertTrue(itemActions(s).isEmpty())
+        }
+    }
+
+    @Test fun pastedLinkIsTheFirstOne() {
+        assertEquals("https://youtu.be/a", pastedLink(listOf("https://youtu.be/a"))?.value)
+        assertEquals("https://youtu.be/a", pastedLink(listOf(null, "看這個 https://youtu.be/a 很好笑", "https://youtu.be/b"))?.value)
+        // Entries stay apart: the end of one does not become part of the next one's link.
+        assertEquals("https://youtu.be/a", pastedLink(listOf("https://youtu.be/a", "b"))?.value)
+        assertNull(pastedLink(listOf("沒有網址", "content://media/1", null)))
+        assertNull(pastedLink(emptyList()))
+    }
+
+    @Test fun transferTextLeavesOutTheUnknown() {
+        assertEquals("50 B / 100 B · 1.5 KB/s", transferText(prog(1536)))
+        assertEquals("50 B / 100 B", transferText(prog(null)))
+        assertEquals("50 B", transferText(prog(0).copy(bytesTotal = null)))
+        assertEquals("", transferText(null))
+    }
+
+    @Test fun shortLabels() {
+        assertEquals("1080p60 HDR", FormatChoice.Video(1080, 60, true).shortLabel())
+        assertEquals("720p", FormatChoice.Video(720, 30, false).shortLabel())
+        assertEquals("MP3 320", FormatChoice.Audio(AudioPreset.MP3_320).shortLabel())
+        assertEquals("0:42", formatDuration(42))
+        assertEquals("1:02:03", formatDuration(3723))
     }
 }

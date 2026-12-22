@@ -20,8 +20,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class NyxelApp : Application(), Configuration.Provider, ShareDependencies, LibraryDependencies, SettingsDependencies {
-    val graph by lazy { AppGraph(this) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val graph by lazy { AppGraph(this, scope) }
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(graph.workerFactory).build()

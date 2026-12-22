@@ -4,6 +4,9 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// One JSON file per database version, committed: the diff shows a schema change, and migrations can be tested against it.
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
 dependencies {

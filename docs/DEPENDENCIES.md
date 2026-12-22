@@ -16,7 +16,6 @@
 | JUnit Jupiter | JVM 單元測試 | 全部（測試） | — | `junit-jupiter`、`junit-platform-launcher` |
 | `androidx.room`（runtime、compiler） | `DownloadStore` 的唯一一張表，兩個分頁需要可觀察的查詢 | `:data` | `SQLiteOpenHelper` 不能直接給 `Flow`，SQL 也沒有編譯期檢查 | `room-runtime`、`room-compiler` |
 | KSP（`com.google.devtools.ksp`） | 只給 Room compiler 產生 DAO 程式碼；全專案唯一的程式碼產生 | `:data`（經 `nyxel.android.room`） | Room 2.8 只支援 KSP；KAPT 已淘汰 | `ksp-gradlePlugin` |
-| Cormorant Garamond 字型檔（OFL-1.1，`google/fonts` 的 `ofl/cormorantgaramond` 可變字型，正體與斜體；SHA-256 `b20b7d96…35e0`、`0f48ea6a…530d`） | 英文、數字字型（SPEC §9） | `:ui`（`res/font/`；授權全文隨 APK 放在 `assets/licenses/`） | 平台沒有這款字型。中文不另外打包 Noto Serif TC（數十 MB）：Android 內建的 Noto Serif CJK 是同一套字，由 `NyxelFonts` 設成這個字型的 `serif` 後備 | — |
 | 權限 `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_DATA_SYNC` | 下載在前景服務（型別 `dataSync`）執行，不被系統輕易中止 | `:download` | Android 14 起前景服務必須宣告型別與對應權限；沒有替代方式 | — |
 | 權限 `POST_NOTIFICATIONS` | 進度、完成、失敗通知（執行期授權由 UI 負責要求） | `:download` | SPEC §6 要求通知；Android 13 起必須宣告 | — |
 

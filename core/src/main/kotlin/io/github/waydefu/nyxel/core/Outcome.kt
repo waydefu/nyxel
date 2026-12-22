@@ -12,4 +12,6 @@ data class Failure(val kind: FailureKind, val detail: String?, val retryable: Bo
 enum class FailureKind {
     NETWORK, LOGIN_REQUIRED, GEO_BLOCKED, UNAVAILABLE, UNSUPPORTED_SITE, DRM_PROTECTED, FORMAT_GONE,
     RATE_LIMITED, STORAGE_FULL, STORAGE_DENIED, POSTPROCESS_FAILED, ENGINE_OUTDATED, ENGINE_BROKEN, UNKNOWN,
+    /** The site refuses or cannot be read, and a newer yt-dlp did not help (or there is none). */
+    SITE_FAILED,
 }

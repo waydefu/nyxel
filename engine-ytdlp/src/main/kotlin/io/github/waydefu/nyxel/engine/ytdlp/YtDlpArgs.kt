@@ -12,9 +12,13 @@ internal object YtDlpArgs {
     /** Download lines start with this marker so [YtDlpProgress] never mistakes other output for progress. */
     const val PROGRESS_MARKER = "[nyxel]"
 
+    /** Printed once before the first byte: the separate files (video, audio) this download is made of, as JSON. */
+    const val PLAN_MARKER = "[nyxel-plan]"
+
     private const val PROGRESS_TEMPLATE = "download:$PROGRESS_MARKER " +
         "%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|" +
-        "%(progress.speed)s|%(progress.eta)s"
+        "%(progress.speed)s|%(progress.eta)s|%(info.format_id)s"
+    private const val PLAN_TEMPLATE = "before_dl:$PLAN_MARKER %(requested_formats.:.{format_id,filesize,filesize_approx})j"
 
     fun probeArgs(url: SourceUrl, auth: AuthContext): List<String> =
         listOf("-J", "--no-playlist") + cookies(auth) + url.value
@@ -26,10 +30,13 @@ internal object YtDlpArgs {
             "-P", workDir.absolutePath,
             "-o", "%(id)s.%(ext)s",
             "--progress-template", PROGRESS_TEMPLATE,
-            "--print", "after_move:filepath", "--no-quiet", "--progress",
+            "--print", PLAN_TEMPLATE, "--print", "after_move:filepath", "--no-quiet", "--progress",
+            // yt-dlp skips missing fragments by default and still exits 0: the user would get a video with holes in it.
+            // Do not add --concurrent-fragments: when a fragment fails, yt-dlp 2026.12.12 has already marked the one before it
+            // as written, and the resumed file silently misses it (docs/ARCHITECTURE.md §9).
+            "--abort-on-unavailable-fragments",
         ) + formatArgs(request.choice) + cookies(request.auth) +
-            if (infoJson != null) listOf("--abort-on-unavailable-fragments", "--load-info-json", infoJson.absolutePath)
-            else listOf(request.url.value)
+            if (infoJson != null) listOf("--load-info-json", infoJson.absolutePath) else listOf(request.url.value)
 
     private fun cookies(auth: AuthContext): List<String> = when (auth) {
         AuthContext.None -> emptyList()

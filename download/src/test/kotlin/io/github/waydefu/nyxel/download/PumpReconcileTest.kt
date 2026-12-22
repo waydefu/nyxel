@@ -5,6 +5,8 @@ import io.github.waydefu.nyxel.testing.InMemoryDownloadStore
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
 
 class PumpReconcileTest {
     private val running = DownloadState.Running()
@@ -28,11 +30,22 @@ class PumpReconcileTest {
         assertEquals(listOf("a", "c"), interruptedIds(rs, setOf("download-b")).map { it.value })
     }
 
-    @Test fun reconcileRequeuesThenPumps() = runTest {
+    @Test fun reconcileRequeuesThenPumps(@TempDir tmp: File) = runTest {
         val store = InMemoryDownloadStore(listOf(rec("a", running)))
         var pumped = 0
-        DownloadReconciler(store, { emptySet() }, { pumped++ }).reconcile()
+        DownloadReconciler(store, WorkDirs(tmp), { emptySet() }, { pumped++ }).reconcile()
         assertEquals(DownloadState.Queued, store.state(DownloadId("a")))
         assertEquals(1, pumped)
+    }
+
+    @Test fun reconcileSweepsPartialFilesNobodyCanResume(@TempDir tmp: File) = runTest {
+        val states = mapOf(
+            "failed" to DownloadState.Failed(Failure(FailureKind.NETWORK, null, true)), "queued" to DownloadState.Queued,
+            "running" to running, "cancelled" to DownloadState.Cancelled,
+            "completed" to DownloadState.Completed(SavedMedia("content://x", "x", 1)),
+        )
+        for (id in states.keys + "removed") File(tmp, "$id/v.mp4.part").apply { parentFile!!.mkdirs(); writeText("x") }
+        DownloadReconciler(InMemoryDownloadStore(states.map { rec(it.key, it.value) }), WorkDirs(tmp), { emptySet() }) {}.reconcile()
+        assertEquals(setOf("failed", "queued", "running"), tmp.list()!!.toSet())
     }
 }

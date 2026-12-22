@@ -59,7 +59,7 @@ internal abstract class DownloadDao {
     }
 }
 
-@Database(entities = [DownloadRow::class], version = 1, exportSchema = false)
+@Database(entities = [DownloadRow::class], version = 1, exportSchema = true)
 internal abstract class NyxelDatabase : RoomDatabase() {
     abstract fun downloads(): DownloadDao
 }

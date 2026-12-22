@@ -1,6 +1,5 @@
 package io.github.waydefu.nyxel.feature.share
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -9,15 +8,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,15 +22,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -48,8 +42,13 @@ import io.github.waydefu.nyxel.core.FormatChoice
 import io.github.waydefu.nyxel.core.MediaInfo
 import io.github.waydefu.nyxel.core.MediaKind
 import io.github.waydefu.nyxel.core.VideoOption
+import io.github.waydefu.nyxel.ui.BilingualText
+import io.github.waydefu.nyxel.ui.FourPointStar
 import io.github.waydefu.nyxel.ui.NyxelColors
 import io.github.waydefu.nyxel.ui.NyxelTheme
+import io.github.waydefu.nyxel.ui.Placeholder
+import io.github.waydefu.nyxel.ui.PrimaryButton
+import io.github.waydefu.nyxel.ui.SecondaryButton
 import io.github.waydefu.nyxel.ui.Thumbnail
 import io.github.waydefu.nyxel.ui.messageRes
 
@@ -59,25 +58,34 @@ fun FormatSheet(
     state: ShareUiState,
     onPick: (FormatMenu.Row) -> Unit,
     onDownloadAgain: () -> Unit,
+    onRetry: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     thumbnail: suspend (url: String) -> ByteArray? = { null },
 ) {
-    Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (state) {
-            ShareUiState.Loading -> {
-                Header(null, thumbnail)
-                Text(stringResource(R.string.share_loading_description), color = NyxelColors.TextMuted)
+            ShareUiState.Loading -> Waiting(stringResource(R.string.share_loading_description), thumbnail)
+            ShareUiState.UpdatingEngine -> Waiting(stringResource(R.string.share_updating_engine), thumbnail)
+            ShareUiState.Invalid -> {
+                Message(stringResource(R.string.share_invalid), stringResource(R.string.share_invalid_hint))
+                SecondaryButton(stringResource(R.string.share_close), onCancel)
             }
-            ShareUiState.Invalid -> Message(stringResource(R.string.share_invalid))
-            is ShareUiState.Error -> Message(stringResource(state.kind.messageRes()))
+            is ShareUiState.Error -> {
+                Message(stringResource(R.string.share_error_title), stringResource(state.kind.messageRes()))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.canRetry) PrimaryButton(stringResource(R.string.share_retry), onRetry)
+                    SecondaryButton(stringResource(R.string.share_close), onCancel)
+                }
+            }
             is ShareUiState.Menu -> {
                 Header(state.info, thumbnail)
                 state.menu.sections.forEach { section ->
                     val video = section.kind == MediaKind.VIDEO
-                    SectionTitle(
+                    BilingualText(
                         stringResource(if (video) R.string.share_section_video else R.string.share_section_audio),
                         stringResource(if (video) R.string.share_section_video_en else R.string.share_section_audio_en),
+                        Modifier.padding(top = 8.dp).semantics { heading() },
                     )
                     // Chunked rows, not a lazy grid: the sheet already scrolls.
                     section.rows.chunked(if (video) 3 else 4).forEach { chunk ->
@@ -96,24 +104,35 @@ fun FormatSheet(
                 }
             }
             is ShareUiState.AlreadyDownloaded -> {
-                Text(stringResource(R.string.share_already_title), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.share_already_body))
+                Header(state.info, thumbnail)
+                Message(stringResource(R.string.share_already_title), stringResource(R.string.share_already_body))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onDownloadAgain, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.share_already_again))
-                    }
-                    OutlinedButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.share_already_cancel))
-                    }
+                    PrimaryButton(stringResource(R.string.share_already_again), onDownloadAgain)
+                    SecondaryButton(stringResource(R.string.share_already_cancel), onCancel)
                 }
             }
-            ShareUiState.Done -> Unit
+            ShareUiState.Enqueued, ShareUiState.Done -> Unit
         }
     }
 }
 
 @Composable
-private fun Message(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(vertical = 16.dp))
+private fun Message(title: String, body: String) = Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(title, style = MaterialTheme.typography.titleMedium, color = NyxelColors.Text)
+    Text(body, color = NyxelColors.TextMuted)
+}
+
+/** The shape of the menu that is coming, so the sheet does not jump when it arrives. */
+@Composable
+private fun Waiting(text: String, thumbnail: suspend (String) -> ByteArray?) {
+    Header(null, thumbnail)
+    Text(text, color = NyxelColors.TextMuted, modifier = Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
+    listOf(3, 4).forEach { columns ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            repeat(columns) { Placeholder(Modifier.weight(1f).height(72.dp), corner = 12.dp) }
+        }
+    }
+}
 
 @Composable
 private fun Header(info: MediaInfo?, thumbnail: suspend (String) -> ByteArray?) {
@@ -122,7 +141,7 @@ private fun Header(info: MediaInfo?, thumbnail: suspend (String) -> ByteArray?) 
         Thumbnail(url, { url?.let { thumbnail(it) } }, Modifier.size(width = 112.dp, height = 63.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (info == null) {
-                repeat(2) { Box(Modifier.fillMaxWidth(if (it == 0) 0.9f else 0.5f).heightIn(min = 14.dp).background(NyxelColors.PanelRaised, RoundedCornerShape(4.dp))) }
+                repeat(2) { Placeholder(Modifier.fillMaxWidth(if (it == 0) 0.9f else 0.5f).height(14.dp)) }
             } else {
                 Text(info.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
                 Text(
@@ -143,18 +162,6 @@ internal fun formatDuration(sec: Long): String {
 }
 
 private val TileShape = RoundedCornerShape(12.dp)
-private val MainGradient = Brush.linearGradient(listOf(Color(0xFF4A2BD8), Color(0xFF7E3FEF), Color(0xFFA445D2)))
-
-@Composable
-private fun SectionTitle(zh: String, en: String) = Text(
-    buildAnnotatedString {
-        append(zh)
-        append(' ')
-        withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = NyxelColors.TextMuted)) { append(en) }
-    },
-    style = MaterialTheme.typography.titleMedium,
-    modifier = Modifier.padding(top = 8.dp),
-)
 
 @Composable
 private fun Tile(row: FormatMenu.Row, modifier: Modifier, onPick: (FormatMenu.Row) -> Unit) {
@@ -190,12 +197,12 @@ private fun Tile(row: FormatMenu.Row, modifier: Modifier, onPick: (FormatMenu.Ro
     val mutedColor = if (pressed) Color.White else NyxelColors.TextMuted
     val border = when {
         row.highlighted -> Modifier.border(1.5.dp, NyxelColors.RingGradient, TileShape)
-        else -> Modifier.border(1.dp, NyxelColors.PanelBorder, TileShape)
+        else -> Modifier.border(1.dp, NyxelColors.ControlBorder, TileShape)
     }
     Box(
         modifier.heightIn(min = 72.dp).height(72.dp)
             .clip(TileShape)
-            .background(if (pressed) MainGradient else SolidColor(NyxelColors.Panel), TileShape)
+            .background(if (pressed) NyxelColors.MainGradient else SolidColor(NyxelColors.Panel), TileShape)
             .then(border)
             .clickable(interactionSource = source, indication = null, role = Role.Button) { onPick(row) }
             .semantics(mergeDescendants = true) { contentDescription = description },
@@ -205,23 +212,8 @@ private fun Tile(row: FormatMenu.Row, modifier: Modifier, onPick: (FormatMenu.Ro
             Text(main, color = textColor, fontSize = mainSize.sp, lineHeight = mainSize.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text(if (detail.isEmpty()) size else "$detail · $size", color = mutedColor, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1)
         }
-        if (row.highlighted) Star(Modifier.align(Alignment.TopEnd).padding(6.dp).size(12.dp))
+        if (row.highlighted) FourPointStar(Modifier.align(Alignment.TopEnd).padding(6.dp).size(12.dp))
     }
-}
-
-/** Gold four-point star. */
-@Composable
-private fun Star(modifier: Modifier) = Canvas(modifier) {
-    val c = center
-    val r = size.minDimension / 2
-    val k = r * 0.25f
-    val path = Path().apply {
-        moveTo(c.x, c.y - r)
-        lineTo(c.x + k, c.y - k); lineTo(c.x + r, c.y); lineTo(c.x + k, c.y + k)
-        lineTo(c.x, c.y + r); lineTo(c.x - k, c.y + k); lineTo(c.x - r, c.y); lineTo(c.x - k, c.y - k)
-        close()
-    }
-    drawPath(path, NyxelColors.Star)
 }
 
 private val previewInfo = MediaInfo(
@@ -233,13 +225,13 @@ private val previewInfo = MediaInfo(
     ),
 )
 
-@Preview @Composable private fun LoadingPreview() = NyxelTheme { FormatSheet(ShareUiState.Loading, {}, {}, {}) }
+@Preview @Composable private fun LoadingPreview() = NyxelTheme { FormatSheet(ShareUiState.Loading, {}, {}, {}, {}) }
 
 @Preview @Composable private fun MenuPreview() = NyxelTheme {
     FormatSheet(
         ShareUiState.Menu(previewInfo, FormatMenu.build(previewInfo, io.github.waydefu.nyxel.core.Settings())),
-        {}, {}, {},
+        {}, {}, {}, {},
     )
 }
 
-@Preview @Composable private fun ErrorPreview() = NyxelTheme { FormatSheet(ShareUiState.Error(FailureKind.NETWORK), {}, {}, {}) }
+@Preview @Composable private fun ErrorPreview() = NyxelTheme { FormatSheet(ShareUiState.Error(FailureKind.NETWORK, canRetry = true), {}, {}, {}, {}) }

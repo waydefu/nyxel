@@ -10,6 +10,7 @@ import androidx.work.WorkerParameters
 import io.github.waydefu.nyxel.core.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
@@ -36,13 +37,17 @@ class DownloadWorker(
         } catch (_: Exception) {
         }
         try {
-            coroutineScope {
+            val ran = coroutineScope {
                 val watcher = launch {
-                    store.observeActive().mapNotNull { l -> l.firstOrNull { it.id == id } }.collect { notifications.showProgress(it) }
+                    store.observeActive().mapNotNull { l -> l.firstOrNull { it.id == id } }
+                        // The store also emits for changes of other downloads.
+                        .distinctUntilChangedBy { progressText(it.state) }
+                        .collect { notifications.showProgress(it) }
                 }
                 try { runner.run(id) } finally { watcher.cancel() }
             }
-            store.get(id)?.let { notifications.showResult(it) }
+            // A duplicate append of a finished download (see WorkManagerDownloadController.pump) must not announce it again.
+            if (ran) store.get(id)?.let { notifications.showResult(it) }
         } finally {
             withContext(NonCancellable) { pump() }
         }

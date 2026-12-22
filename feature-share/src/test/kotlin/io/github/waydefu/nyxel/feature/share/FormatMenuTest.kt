@@ -31,8 +31,20 @@ class FormatMenuTest {
         assertEquals(0, menu.sections.sumOf { s -> s.rows.count { it.highlighted } })
     }
 
-    @Test fun `last kind audio puts audio first`() {
-        assertEquals(listOf(MediaKind.AUDIO, MediaKind.VIDEO), FormatMenu.build(full, Settings(lastKind = MediaKind.AUDIO)).kinds())
+    @Test fun `video stays first whatever was used last`() {
+        for (kind in MediaKind.entries) {
+            assertEquals(listOf(MediaKind.VIDEO, MediaKind.AUDIO), FormatMenu.build(full, Settings(lastKind = kind)).kinds())
+        }
+    }
+
+    @Test fun `only the row used last is highlighted when both kinds are remembered`() {
+        val both = Settings(MediaKind.AUDIO, FormatChoice.Video(720, 30, false), AudioPreset.MP3_320)
+        val audio = FormatMenu.build(full, both)
+        assertEquals(FormatChoice.Audio(AudioPreset.MP3_320), audio.highlighted(MediaKind.AUDIO))
+        assertNull(audio.highlighted(MediaKind.VIDEO))
+        val video = FormatMenu.build(full, both.copy(lastKind = MediaKind.VIDEO))
+        assertEquals(FormatChoice.Video(720, 30, false), video.highlighted(MediaKind.VIDEO))
+        assertNull(video.highlighted(MediaKind.AUDIO))
     }
 
     @Test fun `last video is highlighted without reordering rows`() {

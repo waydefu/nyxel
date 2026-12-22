@@ -12,12 +12,20 @@ fun interruptedIds(records: List<DownloadRecord>, activeWork: Set<String>): List
 /** Call once at app start. [activeWorkNames] returns unique names of RUNNING/ENQUEUED work; [pump] restarts the queue. */
 class DownloadReconciler(
     private val store: DownloadStore,
+    private val workDirs: WorkDirs,
     private val activeWorkNames: suspend () -> Set<String>,
     private val pump: suspend () -> Unit,
 ) {
     suspend fun reconcile() {
         val records = store.observeActive().first()
         for (id in interruptedIds(records, activeWorkNames())) store.transition(id, DownloadEvent.Interrupted)
+        // Partial files nobody can resume any more: the record is gone, or finished while the process was dying.
+        workDirs.sweep { id ->
+            when (store.get(id)?.state) {
+                null, is DownloadState.Completed, DownloadState.Cancelled -> false
+                else -> true
+            }
+        }
         pump()
     }
 }

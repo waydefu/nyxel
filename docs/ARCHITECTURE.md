@@ -29,7 +29,7 @@
 | 模組 | 類型 | 職責 | 可依賴 |
 |---|---|---|---|
 | `:core` | Kotlin/JVM（無 Android） | 領域型別、介面（port）、純規則：`SourceUrl`、`DownloadState` 轉移、`FileNames`、`Redactor`、`FailureKind` | 只有 coroutines |
-| `:ui` | Android library | Compose 主題（SPEC §9 色票、字體）、共用元件（磚塊、進度環）、`FailureKind` → 文字資源 | `:core` |
+| `:ui` | Android library | Compose 主題（SPEC §9 色票、字體）、共用元件（磚塊、進度環、立體儀表）、`FailureKind` → 文字資源 | `:core` |
 | `:engine-ytdlp` | Android library | `MediaEngine` 的實作；yt-dlp 參數組裝、JSON 解析、錯誤對應、引擎更新 | `:core`、`youtubedl-android` |
 | `:data` | Android library | `DownloadStore`（Room）、`SettingsStore`、`MediaLibrary`（MediaStore）、`AppLog`（本機滾動紀錄與匯出）、縮圖載入 | `:core` |
 | `:download` | Android library | `DownloadController` 的實作；`DownloadWorker`、`EngineUpdateWorker`、佇列排程、通知 | `:core`、`:ui`（文字資源） |
@@ -113,13 +113,20 @@ sealed interface EngineEvent {
     data class Finished(val files: List<File>) : EngineEvent   // 位於 workDir
     data class Failed(val failure: Failure) : EngineEvent
 }
-enum class Stage { DOWNLOADING, MERGING, CONVERTING, EMBEDDING }
+enum class Stage { DOWNLOADING, MERGING, CONVERTING, EMBEDDING, UPDATING_ENGINE }
+
+/** 更新 yt-dlp 可能修好的失敗：ENGINE_OUTDATED、SITE_FAILED。 */
+val FailureKind.mayNeedEngineUpdate: Boolean
+/** 因為 [failure] 更新引擎。回傳 null＝裝了新版，值得再試一次；否則回傳要顯示的失敗。 */
+suspend fun MediaEngine.updateBecauseOf(failure: Failure): Failure?
 
 // ── 下載佇列（功能模組用這個，不直接碰 WorkManager）───────────
 interface DownloadController {
     suspend fun enqueue(request: DownloadRequest, info: MediaSnapshot): DownloadId
     suspend fun pause(id: DownloadId); suspend fun resume(id: DownloadId)
-    suspend fun retry(id: DownloadId); suspend fun cancel(id: DownloadId)
+    suspend fun retry(id: DownloadId)
+    suspend fun cancel(id: DownloadId)   // 停止並刪除暫存檔；已經在存檔時來不及，會完成
+    suspend fun remove(id: DownloadId)   // 任何狀態都從清單移除，連同暫存檔；已存好的檔案留著
 }
 
 // ── 紀錄：下載狀態的唯一來源 ───────────────────────────────────
@@ -168,15 +175,16 @@ fun interface AuthProvider { suspend fun authFor(url: SourceUrl): AuthContext }
 
 ### yt-dlp 怎麼隔離
 
-`:engine-ytdlp` 對外只有一個 `class YtDlpEngine(...) : MediaEngine`，內部五個檔各管一件事：
+`:engine-ytdlp` 對外只有一個 `class YtDlpEngine(...) : MediaEngine`，內部各檔各管一件事：
 
 | 檔案 | 職責 | yt-dlp 或站點變動時 |
 |---|---|---|
 | `YtDlpArgs.kt` | 純函式 `buildArgs(request, workDir): List<String>`。SPEC §4 全在這裡：1080p 以下優先 MP4／H.264、1440p 以上照來源、remux 不重新編碼、MP3 轉檔、字幕嵌入或另存 | 選項名稱或格式語法改了，改這個檔 |
 | `YtDlpInfoParser.kt` | 純函式 `parse(json: String): Outcome<MediaInfo>`，用 `kotlinx-serialization-json` 的 `JsonElement`（不用編譯器外掛） | JSON 欄位改了，改這個檔 |
 | `YtDlpErrorMapper.kt` | 純函式 `map(exitCode, stderr): Failure`，一張樣式對 `FailureKind` 的表 | 錯誤訊息改了，加一列 |
-| `YtDlpProgress.kt` | 純函式 `parse(line): EngineEvent.Progress?`，把 `--progress-template` 的一行與 `[Merger]` 等階段行轉成進度事件 | 進度樣板或階段標籤改了，改這個檔 |
-| `YtDlpRunner.kt` | 唯一呼叫 `youtubedl-android` 的地方：初始化、執行、進度回呼、中止、更新 | 函式庫 API 改了，改這個檔 |
+| `YtDlpProgress.kt` | 純函式 `parse(line): EngineEvent.Progress?`，把 `--progress-template` 的一行與 `[Merger]` 等階段行轉成進度事件。先印一行計畫（要下載哪幾個檔、各多大），再把各檔進度合成整個下載的一個進度；也在這裡認出被略過的分段 | 進度樣板或階段標籤改了，改這個檔 |
+| `YtDlpRunner.kt` | 唯一呼叫 `youtubedl-android` 的地方：初始化、執行、進度回呼、中止 | 函式庫 API 改了，改這個檔 |
+| `YtDlpUpdater.kt` | 從本倉庫的 `yt-dlp` 發布頁換版本：核對、替換、跑不起來就還原。不用函式庫內建的更新，它不核對檔案，也會先刪掉舊檔 | 函式庫換了放 yt-dlp 的位置，改 `YtDlpRunner.kt` 傳入的路徑 |
 
 護欄：函式庫自己的資料型別不得出現在這個模組的 `public` 簽名上；CI 檢查 `com.yausername` 只出現在這個模組。功能模組拿到的是 `FormatChoice`（語意），不是 `-f` 字串，所以站點改版時介面那一側完全不用動。
 
@@ -197,7 +205,7 @@ sequenceDiagram
   S->>E: probe(url)
   Note over S: 這 2–5 秒顯示灰色佔位框
   E-->>S: MediaInfo
-  S->>S: FormatMenu.build(info, settings)（排序、標亮上次選擇）
+  S->>S: FormatMenu.build(info, settings)（標亮上次選擇）
   U->>S: 點一列
   S->>D: findCompleted(mediaId)；有就問「再下載一份／取消」
   S->>C: enqueue(request, snapshot)
@@ -245,6 +253,9 @@ stateDiagram-v2
 
 - 轉移是 `:core` 的純函式 `fun DownloadState.on(event: DownloadEvent): DownloadState?`，一張表測完。
 - App 啟動時 `DownloadReconciler` 把「紀錄是 `Running` 但沒有對應工作」的項目改回 `Queued`，處理程序被殺的情況。
+- 存檔（`Publishing`）不能取消，也不會被中斷：檔案搬到一半停下來會留下殘檔，或在下次啟動時存第二份。這段時間介面不顯示取消鍵。
+- 暫存檔跟著紀錄走（`:download/WorkDirs.kt`，一筆紀錄一個目錄）：取消、移除時刪除；失敗時保留，重試就從原處接續。App 啟動時清掉沒有任何紀錄能接續的目錄。
+- 下載前先比對預估大小與可用空間，不夠就直接回報 `STORAGE_FULL`。
 - 同時下載數：純函式 `pickNext(records, maxConcurrent)` 決定下一個要啟動誰，每次有項目結束就算一次。
 
 ```kotlin
@@ -264,7 +275,8 @@ data class Failure(val kind: FailureKind, val detail: String?, val retryable: Bo
 | `STORAGE_FULL` | 空間不足 | 手機空間不足 | 重試 |
 | `STORAGE_DENIED` | MediaStore 寫入失敗 | 無法寫入儲存空間 | 重試 |
 | `POSTPROCESS_FAILED` | ffmpeg 合併或轉檔失敗 | 合併或轉檔失敗 | 重試、匯出紀錄 |
-| `ENGINE_OUTDATED` | 擷取失敗且 yt-dlp 不是最新 | 下載元件需要更新 | 立即更新 |
+| `ENGINE_OUTDATED` | 擷取失敗，訊息像是網站改版 | 下載元件需要更新 | 自動更新 yt-dlp 再試一次；已是最新版就改報 `SITE_FAILED` |
+| `SITE_FAILED` | HTTP 403，或更新後仍失敗 | 網站目前無法下載，請稍後再試 | 自動更新 yt-dlp 再試一次；仍失敗就給重試 |
 | `ENGINE_BROKEN` | Python 或 yt-dlp 無法執行 | 下載元件異常 | 匯出紀錄 |
 | `UNKNOWN` | 其他 | 下載失敗（未知原因） | 重試、匯出紀錄 |
 
@@ -276,7 +288,7 @@ data class Failure(val kind: FailureKind, val detail: String?, val retryable: Bo
 |---|---|---|
 | `:core` 規則（狀態轉移、`FileNames`、`Redactor`、`SourceUrl`） | 表格式單元測試 | JVM，每次 PR |
 | `:engine-ytdlp` 的三個純函式 | 解析：用 `scripts/record-fixtures.sh` 錄下的真實 yt-dlp JSON；參數：對照預期字串；錯誤：真實 stderr 樣本 | JVM，每次 PR |
-| `:feature-share` 的 `FormatMenu.build` | SPEC §3 第 3 點逐條一個案例（上次類型排前、標亮、沒有該畫質時往下不往上、第一次使用） | JVM，每次 PR |
+| `:feature-share` 的 `FormatMenu.build` | SPEC §3 第 3 點逐條一個案例（順序固定、只標亮最近一次選的、沒有該畫質時往下不往上、第一次使用） | JVM，每次 PR |
 | 各功能的畫面狀態 | `ViewModel` 輸出 `StateFlow<UiState>`，用 `:testing` 的假物件驅動；Composable 一律是 `(state, onEvent)` 的無狀態函式 | JVM，每次 PR |
 | `DownloadRunner`、`pickNext`、`DownloadReconciler` | 假引擎照劇本發事件（成功、中途失敗、取消） | JVM，每次 PR |
 | Room 查詢與 migration、MediaStore 寫入 | instrumented 測試 | 實機，動到 `:data` 時 |
@@ -295,7 +307,7 @@ data class Failure(val kind: FailureKind, val detail: String?, val retryable: Bo
 | 2 | 字幕、多音軌 | `:engine-ytdlp`（`YtDlpArgs`、`YtDlpInfoParser`）、`:feature-share`（選單下半部） | `:core` 欄位已預留，不用動 |
 | 2 | 音樂標籤＋封面 | `:engine-ytdlp/YtDlpArgs.kt` | 無 |
 | 2 | 播放清單整批 | `:engine-ytdlp/YtDlpInfoParser.kt`、`:feature-share`（整批畫面）、`DownloadController.enqueueAll`（新增方法） | `:core` 加一個方法 |
-| 2 | 剪貼簿帶入 | `:feature-library`（貼上按鈕，開啟分享流程） | 無 |
+| 2（貼上按鈕提前於 2026-12-22 完成） | 剪貼簿帶入 | `:feature-library`（貼上按鈕、`pastedLink`）；`:app/MainActivity.kt` 在按下時讀剪貼簿並開啟 `ShareActivity`，因為功能模組不能互相依賴 | 無 |
 | 2 | 自訂資料夾 | `:data`（`MediaLibrary` 的 SAF 路徑）、`:feature-settings` | 無 |
 | 2 | 暫停／續傳、同時下載數、僅 Wi-Fi | `:download`（`pickNext`、限制條件）、`:feature-settings`、`:feature-library`（按鈕） | 無 |
 | 3 | 瀏覽器＋登入 | 新模組 `:feature-browser`（實作 `AuthProvider`，cookie 存私有且不備份的目錄）；`:engine-ytdlp/YtDlpArgs.kt` 加 `--cookies` | `:app/AppGraph.kt` 換一行 |
@@ -327,9 +339,10 @@ data class Failure(val kind: FailureKind, val detail: String?, val retryable: Bo
 
 | 情況 | 流程 |
 |---|---|
-| 執行期的 yt-dlp（每週背景＋手動） | `MediaEngine.update()` 只從官方來源更新；更新後跑一次自我檢查（取版本、解析內建樣本）；結果與新舊版本寫進紀錄；失敗就標成 `ENGINE_BROKEN`，在設定頁顯示 |
+| 執行期的 yt-dlp（每週背景＋手動） | `MediaEngine.update()` 只安裝本倉庫 `yt-dlp` 發布頁上的版本，不連 yt-dlp 官方：讀 `latest.json`（版本＋SHA-256）→ 版本不同才下載 → 核對 SHA-256 → 換上去跑 `--version`，跑不起來就換回舊檔並回報 `ENGINE_BROKEN`。結果與新舊版本寫進紀錄 |
+| 放新版給 App（維護者） | GitHub → Actions →「yt-dlp for the app」→ Run workflow，版本留空就是最新版。流程從官方下載、核對官方的 SHA2-256SUMS、試跑，再放上發布頁。要退版就填舊版本再跑一次。沒有人按，App 就停在目前的版本；YouTube 改版後要記得來按 |
 | 升級 `youtubedl-android` 函式庫 | Dependabot PR → `scripts/record-fixtures.sh` 重錄樣本 → 解析與參數測試 → 實機清單的「引擎」段 → 合併 |
-| 網站改版造成下載失敗 | 先在 App 內更新 yt-dlp。還不行就依序看：`YtDlpErrorMapper`（訊息有沒有被歸成 `UNKNOWN`）→ `YtDlpInfoParser`（欄位）→ `YtDlpArgs`（格式選擇）。三個檔都在 `:engine-ytdlp`，修正附上新的樣本檔當測試 |
+| 網站改版或 HTTP 403 造成下載失敗 | App 自動更新 yt-dlp 並重試一次（探測與下載都會）。還不行就依序看：`YtDlpErrorMapper`（訊息有沒有被歸成 `UNKNOWN`）→ `YtDlpInfoParser`（欄位）→ `YtDlpArgs`（格式選擇）。三個檔都在 `:engine-ytdlp`，修正附上新的樣本檔當測試 |
 
 **`AGENTS.md` 要新增的規則**
 
@@ -353,7 +366,9 @@ data class Failure(val kind: FailureKind, val detail: String?, val retryable: Bo
 | Navigation 函式庫 | 第 1 期只有兩個分頁加設定，用 `when (screen)` 與 `BackHandler` | 畫面超過約六個或需要 deep link |
 | DataStore | 設定約十個欄位，`SharedPreferences` 包在 `SettingsStore` 後面；要換只動一個檔 | 需要跨程序或型別化結構 |
 | `kotlinx.serialization` 編譯器外掛、KAPT | 只用 `JsonElement` 讀 yt-dlp 的 JSON，不需要產生程式碼；Room 用 KSP，是全專案唯一的程式碼產生 | — |
-| R8 混淆 | 檔案大小主要來自 Python 與 ffmpeg，混淆省不了多少；不混淆時使用者匯出的當機紀錄可以直接讀 | APK 大小成為問題 |
+| R8 混淆 | release 版用 R8 移除沒用到的程式與資源，但不改名（`-dontobfuscate`）：使用者匯出的當機紀錄看得出是哪個類別。行號要用發布頁附的 mapping 檔還原。`youtubedl-android` 靠反射找類別，整包保留，見 `app/proguard-rules.pro` | APK 大小成為問題 |
+| 分段平行下載（`--concurrent-fragments`） | 比較快，但續傳會少掉一段：分段失敗時，yt-dlp 2026.12.12 已經把前一段記成寫好。本機 HLS 測試 300 格影像，續傳後單線 300 格，2 或 4 線都只有 270 格，而且不報錯 | yt-dlp 修好續傳，並用同樣的測試驗過 |
+| 自己編譯精簡版 ffmpeg | 能讓 APK 再小一截，但要自己維護原生程式的建置、授權文件與安全更新；少編一個解碼器就會有影片合併失敗，而且只有在實機遇到才知道 | APK 大小成為問題，且有人願意長期維護 |
 | CI 上的模擬器測試 | APK 只有 `arm64-v8a`；每期本來就要實機驗收 | 有 ARM 的 CI 執行環境 |
 | 把 WorkManager 再抽象成自己的排程介面 | `DownloadController` 已經是邊界，再包一層沒有第二個實作 | — |
 | 通用的「多引擎外掛」機制 | 目前只有 yt-dlp 一個引擎；第 4 期實驗確定需要第二個時，再加一個實作 `MediaEngine` 的模組與一個依網址分派的小類別 | 第 4 期實驗結果 |

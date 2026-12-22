@@ -48,7 +48,7 @@ class EngineViewModelTest {
         vm.update()
         val s = vm.state.value
         assertEquals("2026.12.06", s.version)
-        assertEquals("已更新：2025.11.12 → 2026.12.06", s.message)
+        assertEquals(EngineNotice.Updated("2025.11.12", "2026.12.06"), s.notice)
         assertFalse(s.busy)
     }
 
@@ -56,7 +56,7 @@ class EngineViewModelTest {
     fun `already up to date is not an error`() {
         val vm = EngineViewModel(FakeEngine(Outcome.Ok("2026.12.06"), Outcome.Ok(EngineUpdate("2026.12.06", "2026.12.06", false))))
         vm.update()
-        assertEquals("已是最新版 2026.12.06", vm.state.value.message)
+        assertEquals(EngineNotice.UpToDate("2026.12.06"), vm.state.value.notice)
         assertNull(vm.state.value.failure)
     }
 

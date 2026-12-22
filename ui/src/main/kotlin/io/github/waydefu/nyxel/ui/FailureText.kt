@@ -20,4 +20,5 @@ fun FailureKind.messageRes(): Int = when (this) {
     FailureKind.ENGINE_OUTDATED -> R.string.failure_engine_outdated
     FailureKind.ENGINE_BROKEN -> R.string.failure_engine_broken
     FailureKind.UNKNOWN -> R.string.failure_unknown
+    FailureKind.SITE_FAILED -> R.string.failure_site_failed
 }

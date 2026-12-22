@@ -8,8 +8,17 @@ val releaseKeystore = providers.environmentVariable("NYXEL_KEYSTORE_FILE").orNul
 android {
     defaultConfig {
         // Bump both for every release; the tag must be v<versionName> (release.yml checks it).
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+    // Drops unused code and resources but renames nothing, so an exported crash log still names our classes. R8 moves
+    // code between methods though: exact line numbers need the mapping file that release.yml publishes with the APK.
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
     }
     if (releaseKeystore != null) {
         signingConfigs {

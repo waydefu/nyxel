@@ -10,10 +10,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** What the last manual update did. */
+sealed interface EngineNotice {
+    data class Updated(val from: String?, val to: String) : EngineNotice
+    data class UpToDate(val version: String) : EngineNotice
+}
+
 data class EngineUiState(
     val version: String? = null,
     val busy: Boolean = false,
-    val message: String? = null,
+    val notice: EngineNotice? = null,
     val failure: FailureKind? = null,
 )
 
@@ -23,11 +29,11 @@ class EngineViewModel(private val engine: MediaEngine) : ViewModel() {
 
     init { refresh() }
 
-    fun refresh() = run { engine.version().let { r -> fold(r) { copy(version = it, message = null) } } }
+    fun refresh() = run { engine.version().let { r -> fold(r) { copy(version = it, notice = null) } } }
 
     fun update() = run {
         fold(engine.update()) { u ->
-            copy(version = u.to, message = if (u.changed) "已更新：${u.from ?: "?"} → ${u.to}" else "已是最新版 ${u.to}")
+            copy(version = u.to, notice = if (u.changed) EngineNotice.Updated(u.from, u.to) else EngineNotice.UpToDate(u.to))
         }
     }
 
@@ -40,7 +46,7 @@ class EngineViewModel(private val engine: MediaEngine) : ViewModel() {
     private fun <T> fold(r: Outcome<T>, ok: EngineUiState.(T) -> EngineUiState) = _state.update { s ->
         when (r) {
             is Outcome.Ok -> s.ok(r.value).copy(busy = false, failure = null)
-            is Outcome.Err -> s.copy(busy = false, failure = r.failure.kind, message = null)
+            is Outcome.Err -> s.copy(busy = false, failure = r.failure.kind, notice = null)
         }
     }
 }
