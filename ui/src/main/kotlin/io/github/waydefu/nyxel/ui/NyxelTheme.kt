@@ -1,9 +1,11 @@
 package io.github.waydefu.nyxel.ui
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.graphics.Brush
@@ -47,5 +49,8 @@ fun NyxelTheme(content: @Composable () -> Unit) {
     val res = LocalResources.current // configuration-aware, unlike LocalContext.current.resources (lint)
     val typography = remember(res) { Typography().withFamily(NyxelFonts.family(res)) }
     // MaterialTheme also provides typography.bodyLarge as LocalTextStyle, so unstyled Text gets the family too.
-    MaterialTheme(colorScheme = scheme, typography = typography, content = content)
+    MaterialTheme(colorScheme = scheme, typography = typography) {
+        // The default is black, and a container colour outside the scheme keeps it: unreadable on these backgrounds.
+        CompositionLocalProvider(LocalContentColor provides NyxelColors.Text, content = content)
+    }
 }
