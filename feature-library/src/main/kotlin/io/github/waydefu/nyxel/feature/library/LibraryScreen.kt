@@ -368,11 +368,11 @@ private fun ItemMenu(title: String, actions: List<ItemAction>, onAction: (ItemAc
 private fun Details(rec: DownloadRecord) {
     when (val st = rec.state) {
         is DownloadState.Completed -> {
-            Detail(rec.media.uploader)
+            Detail(rec.media.uploader, maxLines = 2)
             val size = formatBytes(st.media.bytes).replace(' ', '\u00A0') // a line break must not part number and unit
             Detail(listOfNotNull(rec.choice.shortLabel(), rec.media.durationSec?.let(::formatDuration), size).joinToString(" · "))
         }
-        is DownloadState.Failed -> Detail(stringResource(st.failure.kind.messageRes()), MaterialTheme.colorScheme.error, maxLines = 3)
+        is DownloadState.Failed -> Detail(stringResource(st.failure.kind.messageRes()), MaterialTheme.colorScheme.error)
         else -> {
             val p = (st as? DownloadState.Running)?.progress
             val percent = if (st is DownloadState.Running) ringFraction(st) else null
@@ -387,9 +387,9 @@ private fun Details(rec: DownloadRecord) {
     }
 }
 
-/** Room for two lines: narrow phones and large fonts need them. */
+/** As many lines as it takes: on a narrow phone with a large font, two still cut off the size and the speed. */
 @Composable
-private fun Detail(text: String?, color: Color = NyxelColors.TextMuted, maxLines: Int = 2) {
+private fun Detail(text: String?, color: Color = NyxelColors.TextMuted, maxLines: Int = Int.MAX_VALUE) {
     if (text.isNullOrEmpty()) return
     Text(
         text, color = color, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "lnum, tnum"),
