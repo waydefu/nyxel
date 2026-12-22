@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -63,7 +62,7 @@ fun BilingualText(
     buildAnnotatedString {
         append(zh)
         append(' ')
-        withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = NyxelColors.TextMuted)) { append(en) }
+        withStyle(SpanStyle(color = NyxelColors.TextMuted)) { append(en) }
     },
     style = style,
     color = color,

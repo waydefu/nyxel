@@ -82,7 +82,7 @@
 定案方向 **E「夜之儀表」**（2026-12-07）：B 的磚塊選擇面板＋D 的夜色氛圍與字體，單色改為漸層。樣稿：<https://claude.ai/artifact/TTQ3G9vBbReHGLN8G4BEtC>（畫板 E；A–D 為未採用方向，留作對照）。
 
 - 氛圍：深夜紫色霧光（背景徑向漸層）、零星星塵、細銀線條、四芒星點綴。只借氛圍，不使用任何第三方作品的徽記或圖案。
-- 字體：中文 Noto Serif TC；英文、數字 Cormorant Garamond（標籤用斜體）。欄位名稱中英並列，例如「字幕 *Subtitle*」。
+- 字體：中文、英文、數字都用手機內建的黑體（系統 sans-serif），不另外打包字型（2026-12-22 由維護者決定，取代 Noto Serif TC＋Cormorant Garamond）。欄位名稱中英並列，英文用次文字色，例如「字幕 Subtitle」。
 - 色票：
 
   | 用途 | 值 |
