@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,8 +32,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -43,8 +49,11 @@ import io.github.waydefu.nyxel.feature.library.LibraryViewModel
 import io.github.waydefu.nyxel.feature.settings.EngineViewModel
 import io.github.waydefu.nyxel.feature.settings.LogExportViewModel
 import io.github.waydefu.nyxel.feature.settings.SettingsScreen
+import io.github.waydefu.nyxel.ui.BilingualText
 import io.github.waydefu.nyxel.ui.NyxelColors
 import io.github.waydefu.nyxel.ui.NyxelTheme
+import io.github.waydefu.nyxel.ui.R as UiR
+import io.github.waydefu.nyxel.ui.nyxelBackdrop
 import java.io.File
 
 /** Two screens, switched with `when` and BackHandler (docs/ARCHITECTURE.md §9: no navigation library). */
@@ -69,9 +78,9 @@ class MainActivity : ComponentActivity() {
         val version = appVersion()
         setContent {
             NyxelTheme {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Surface(Modifier.fillMaxSize().nyxelBackdrop(), color = Color.Transparent, contentColor = NyxelColors.Text) {
                     var screen by rememberSaveable { mutableStateOf(Screen.LIBRARY) }
-                    when (screen) {
+                    Crossfade(screen, label = "screen") { shown -> when (shown) {
                         Screen.LIBRARY -> Column(Modifier.safeDrawingPadding()) {
                             TopBar(onSettings = { screen = Screen.SETTINGS })
                             val library by libraryVm.state.collectAsStateWithLifecycle()
@@ -92,7 +101,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.safeDrawingPadding(),
                             )
                         }
-                    }
+                    } }
                 }
             }
         }
@@ -123,7 +132,11 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TopBar(onSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        Icon(painterResource(UiR.drawable.nyxel_mark), contentDescription = null, Modifier.size(28.dp), tint = NyxelColors.TextMuted)
+        BilingualText(
+            stringResource(R.string.app_name), stringResource(R.string.app_name_en),
+            Modifier.weight(1f).padding(start = 8.dp).semantics { heading() }, MaterialTheme.typography.titleLarge,
+        )
         val cd = stringResource(R.string.open_settings_cd)
         TextButton(onSettings, Modifier.heightIn(min = 48.dp).semantics { contentDescription = cd }) {
             Text(stringResource(R.string.open_settings), color = NyxelColors.TextMuted)

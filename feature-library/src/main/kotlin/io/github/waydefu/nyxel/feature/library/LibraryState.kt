@@ -45,11 +45,17 @@ fun buildLibraryState(
     )
 }
 
-/** Ring fill 0..1; null fraction falls back to bytes, anything unknown is empty. */
-fun ringFraction(state: DownloadState): Float {
-    val p = (state as? DownloadState.Running)?.progress ?: return 0f
+/**
+ * Ring fill 0..1; a null fraction falls back to bytes. Null when something is going on without a known end: starting up,
+ * an unknown size, merging, converting, saving. Nothing going on (queued, paused) is an empty ring.
+ */
+fun ringFraction(state: DownloadState): Float? {
+    if (state == DownloadState.Publishing) return null
+    if (state !is DownloadState.Running) return 0f
+    val p = state.progress ?: return null
+    if (p.stage != Stage.DOWNLOADING) return null
     val f = p.fraction ?: p.bytesTotal?.takeIf { it > 0 }?.let { (p.bytesDone ?: 0L).toFloat() / it }
-    return (f ?: 0f).coerceIn(0f, 1f)
+    return f?.coerceIn(0f, 1f)
 }
 
 fun DownloadRecord.mimeHint(): String = if (kind == MediaKind.AUDIO) "audio/*" else "video/*"

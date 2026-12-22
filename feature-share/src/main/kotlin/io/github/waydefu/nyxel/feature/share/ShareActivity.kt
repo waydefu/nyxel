@@ -2,13 +2,18 @@ package io.github.waydefu.nyxel.feature.share
 
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.viewmodel.initializer
@@ -28,10 +33,18 @@ class ShareActivity : ComponentActivity() {
         setContent {
             NyxelTheme {
                 val state by vm.state.collectAsStateWithLifecycle()
-                LaunchedEffect(state) { if (state is ShareUiState.Done) finish() }
-                ModalBottomSheet(onDismissRequest = { finish() }) {
+                LaunchedEffect(state) {
+                    if (state == ShareUiState.Enqueued) {
+                        // Notifications may be off, and the app the user shared from covers everything else.
+                        Toast.makeText(applicationContext, R.string.share_enqueued, Toast.LENGTH_SHORT).show()
+                    }
+                    if (state == ShareUiState.Enqueued || state == ShareUiState.Done) finish()
+                }
+                // Straight to full height: half open would hide formats that SPEC §3 wants listed at once.
+                ModalBottomSheet(onDismissRequest = { finish() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
                     FormatSheet(
-                        state, onPick = vm::pick, onDownloadAgain = vm::downloadAgain, onCancel = vm::cancel,
+                        state, onPick = vm::pick, onDownloadAgain = vm::downloadAgain, onRetry = vm::retry, onCancel = vm::cancel,
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
                         thumbnail = (application as ShareDependencies).thumbnails::fromUrl,
                     )
                 }

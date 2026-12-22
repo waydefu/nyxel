@@ -10,7 +10,13 @@
     <string name="share_mp3_320_note">來源多為 128–160 kbps，MP3 320 不會提升音質。</string>
     <string name="share_last_used_star">★</string>
     <string name="share_invalid">這段文字裡找不到可用的網址。</string>
-    <string name="share_loading_description">正在讀取影片資訊</string>
+    <string name="share_invalid_hint">請從影片頁面分享，或分享含有網址的文字。</string>
+    <string name="share_loading_description">正在讀取影片資訊…</string>
+    <string name="share_updating_engine">網站可能改版了，正在更新 yt-dlp…</string>
+    <string name="share_error_title">讀取不到這支影片</string>
+    <string name="share_retry">再試一次</string>
+    <string name="share_close">關閉</string>
+    <string name="share_enqueued">已加入下載</string>
     <string name="share_already_title">已經下載過了</string>
     <string name="share_already_body">這支影片之前下載過。要再下載一份嗎？</string>
     <string name="share_already_again">再下載一份</string>

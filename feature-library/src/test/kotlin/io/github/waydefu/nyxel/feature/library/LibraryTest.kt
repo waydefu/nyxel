@@ -122,6 +122,7 @@ class LibraryTest {
         assertEquals(R.string.stage_merging, stageStringRes(DownloadState.Running(prog(1, Stage.MERGING))))
         assertEquals(R.string.stage_converting, stageStringRes(DownloadState.Running(prog(1, Stage.CONVERTING))))
         assertEquals(R.string.stage_embedding, stageStringRes(DownloadState.Running(prog(1, Stage.EMBEDDING))))
+        assertEquals(R.string.stage_updating_engine, stageStringRes(DownloadState.Running(prog(1, Stage.UPDATING_ENGINE))))
         assertEquals(R.string.stage_waiting, stageStringRes(DownloadState.Waiting))
         assertEquals(R.string.stage_queued, stageStringRes(DownloadState.Queued))
         assertEquals(R.string.stage_paused, stageStringRes(DownloadState.Paused))
@@ -131,5 +132,25 @@ class LibraryTest {
         assertEquals(0f, ringFraction(DownloadState.Queued))
         assertEquals(0.5f, ringFraction(DownloadState.Running(prog(1, f = 0.5f))))
         assertEquals(0.5f, ringFraction(DownloadState.Running(prog(1, f = null))))
+        assertEquals(0f, ringFraction(DownloadState.Paused))
+        // Busy without a known end: the ring turns instead of standing at 0 %.
+        for (s in listOf(DownloadState.Running(null), DownloadState.Running(prog(1, Stage.MERGING)), DownloadState.Publishing)) {
+            assertNull(ringFraction(s))
+        }
+    }
+
+    @Test fun transferTextLeavesOutTheUnknown() {
+        assertEquals("50 B / 100 B · 1.5 KB/s", transferText(prog(1536)))
+        assertEquals("50 B / 100 B", transferText(prog(null)))
+        assertEquals("50 B", transferText(prog(0).copy(bytesTotal = null)))
+        assertEquals("", transferText(null))
+    }
+
+    @Test fun shortLabels() {
+        assertEquals("1080p60 HDR", FormatChoice.Video(1080, 60, true).shortLabel())
+        assertEquals("720p", FormatChoice.Video(720, 30, false).shortLabel())
+        assertEquals("MP3 320", FormatChoice.Audio(AudioPreset.MP3_320).shortLabel())
+        assertEquals("0:42", formatDuration(42))
+        assertEquals("1:02:03", formatDuration(3723))
     }
 }

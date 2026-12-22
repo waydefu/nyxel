@@ -6,7 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -16,12 +18,19 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,36 +38,40 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.Canvas
-import io.github.waydefu.nyxel.core.DownloadId
 import io.github.waydefu.nyxel.core.DownloadRecord
 import io.github.waydefu.nyxel.core.DownloadState
+import io.github.waydefu.nyxel.core.isCancellable
+import io.github.waydefu.nyxel.ui.BilingualText
+import io.github.waydefu.nyxel.ui.MinTouch
 import io.github.waydefu.nyxel.ui.NyxelColors
-import io.github.waydefu.nyxel.ui.NyxelTheme
+import io.github.waydefu.nyxel.ui.ProgressRing
+import io.github.waydefu.nyxel.ui.R as UiR
 import io.github.waydefu.nyxel.ui.Thumbnail
 import io.github.waydefu.nyxel.ui.messageRes
 
-private val MinTouch = 44.dp
+/** Below this height (a phone on its side) the panel moves next to the list, which would otherwise get two rows. */
+private val ShortScreen = 480.dp
 
+/** Stateless (docs/ARCHITECTURE.md §6). Transparent: the caller draws the backdrop. */
 @Composable
 fun LibraryScreen(
     state: LibraryUiState,
@@ -69,34 +82,37 @@ fun LibraryScreen(
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var pendingDelete by remember { mutableStateOf<DownloadRecord?>(null) }
+    val list: @Composable (Modifier) -> Unit = {
+        ItemList(tab, if (tab == 0) state.downloading else state.completed, onEvent, onOpen, thumbnail, { r -> pendingDelete = r }, it)
+    }
 
-    Column(modifier.fillMaxSize().background(NyxelColors.Background).padding(16.dp)) {
-        SpeedPanel(state)
-        Spacer(Modifier.size(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tab(stringResource(R.string.tab_downloading), tab == 0) { tab = 0 }
-            Tab(stringResource(R.string.tab_completed), tab == 1) { tab = 1 }
-        }
-        Spacer(Modifier.size(12.dp))
-        val list = if (tab == 0) state.downloading else state.completed
-        if (list.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
-                Text(
-                    stringResource(if (tab == 0) R.string.empty_downloading else R.string.empty_completed),
-                    color = NyxelColors.TextMuted,
-                )
+    BoxWithConstraints(modifier.fillMaxSize(), Alignment.TopCenter) {
+        if (maxHeight < ShortScreen && maxWidth > maxHeight) {
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(
+                    Modifier.width(280.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SpeedPanel(state)
+                    Tabs(tab, state) { tab = it }
+                }
+                list(Modifier.weight(1f))
             }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(list, key = { it.id.value }) { rec ->
-                    ItemRow(rec, onEvent, onOpen, thumbnail, onLongPress = { pendingDelete = rec })
-                }
+            Column(
+                Modifier.widthIn(max = 640.dp).padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SpeedPanel(state)
+                Tabs(tab, state) { tab = it }
+                list(Modifier.weight(1f))
             }
         }
     }
 
     pendingDelete?.let { rec ->
         DeleteDialog(
+            title = rec.media.title,
             showFileOption = rec.state is DownloadState.Completed,
             onConfirm = { alsoFile -> onEvent(LibraryEvent.Delete(rec.id, alsoFile)); pendingDelete = null },
             onDismiss = { pendingDelete = null },
@@ -106,7 +122,7 @@ fun LibraryScreen(
         AlertDialog(
             onDismissRequest = { onEvent(LibraryEvent.DismissError) },
             confirmButton = {
-                TextButton({ onEvent(LibraryEvent.DismissError) }, Modifier.heightIn(min = 48.dp)) {
+                TextButton({ onEvent(LibraryEvent.DismissError) }, Modifier.heightIn(min = MinTouch)) {
                     Text(stringResource(R.string.dismiss))
                 }
             },
@@ -116,39 +132,110 @@ fun LibraryScreen(
     }
 }
 
+/** SPEC §9: total speed as the big number, then a cell each for running and paused/waiting. */
 @Composable
 private fun SpeedPanel(state: LibraryUiState) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(NyxelColors.PanelRaised)
-            .border(1.dp, NyxelColors.PanelBorder, RoundedCornerShape(20.dp)).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(NyxelColors.PanelRaised.copy(alpha = 0.72f))
+            .border(1.dp, NyxelColors.PanelBorder, shape).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.total_speed), color = NyxelColors.TextMuted, fontSize = 12.sp)
-            Text(formatSpeed(state.totalSpeedBps), color = NyxelColors.Text, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.semantics(mergeDescendants = true) {}) {
+            Label(stringResource(R.string.total_speed), stringResource(R.string.total_speed_en))
+            BigNumber(formatSpeed(state.totalSpeedBps), 38.sp)
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(stringResource(R.string.count_running, state.runningCount), color = NyxelColors.Text, fontSize = 14.sp)
-            Text(stringResource(R.string.count_waiting, state.waitingCount), color = NyxelColors.TextMuted, fontSize = 14.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CountCell(state.runningCount, stringResource(R.string.count_running), stringResource(R.string.count_running_en), Modifier.weight(1f))
+            CountCell(state.waitingCount, stringResource(R.string.count_waiting), stringResource(R.string.count_waiting_en), Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun Tab(label: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = CircleShape
-    Box(
-        Modifier.defaultMinSize(minHeight = MinTouch).clip(shape)
-            .then(if (selected) Modifier.background(NyxelColors.MainGradient) else Modifier.border(1.dp, NyxelColors.PanelBorder, shape))
-            .combinedClickableOnly(onClick).padding(horizontal = 20.dp),
-        Alignment.Center,
+private fun CountCell(count: Int, zh: String, en: String, modifier: Modifier) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier.clip(shape).background(NyxelColors.Panel).border(1.dp, NyxelColors.PanelBorder, shape)
+            .padding(horizontal = 12.dp, vertical = 8.dp).semantics(mergeDescendants = true) {},
     ) {
-        Text(label, color = if (selected) androidx.compose.ui.graphics.Color.White else NyxelColors.TextMuted)
+        Label(zh, en)
+        if (count > 0) BigNumber("$count", 24.sp) else Text("0", style = numberStyle(24.sp), color = NyxelColors.TextMuted)
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-private fun Modifier.combinedClickableOnly(onClick: () -> Unit) = combinedClickable(onClick = onClick)
+@Composable
+private fun Label(zh: String, en: String) =
+    BilingualText(zh, en, style = MaterialTheme.typography.labelMedium, color = NyxelColors.TextMuted)
+
+@Composable
+private fun BigNumber(text: String, size: TextUnit) = Text(text, style = numberStyle(size).copy(brush = NyxelColors.LightGradient))
+
+/** Lining figures of equal width: the speed changes twice a second and must not wobble. */
+@Composable
+private fun numberStyle(size: TextUnit): TextStyle = MaterialTheme.typography.headlineLarge
+    .copy(fontSize = size, lineHeight = size * 1.15f, fontWeight = FontWeight.Bold, fontFeatureSettings = "lnum, tnum")
+
+@Composable
+private fun Tabs(selected: Int, state: LibraryUiState, onSelect: (Int) -> Unit) {
+    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Tab(stringResource(R.string.tab_downloading), state.downloading.size, selected == 0) { onSelect(0) }
+        Tab(stringResource(R.string.tab_completed), state.completed.size, selected == 1) { onSelect(1) }
+    }
+}
+
+@Composable
+private fun Tab(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.defaultMinSize(minHeight = MinTouch).clip(CircleShape)
+            .then(if (selected) Modifier.background(NyxelColors.MainGradient) else Modifier.border(1.dp, NyxelColors.PanelBorder, CircleShape))
+            .selectable(selected, role = Role.Tab, onClick = onClick).padding(horizontal = 20.dp),
+        Alignment.Center,
+    ) {
+        Text(
+            if (count > 0) stringResource(R.string.tab_with_count, label, count) else label,
+            color = if (selected) Color.White else NyxelColors.TextMuted,
+        )
+    }
+}
+
+@Composable
+private fun ItemList(
+    tab: Int,
+    records: List<DownloadRecord>,
+    onEvent: (LibraryEvent) -> Unit,
+    onOpen: (String, String?) -> Unit,
+    thumbnail: suspend (DownloadRecord) -> ByteArray?,
+    onDelete: (DownloadRecord) -> Unit,
+    modifier: Modifier,
+) {
+    if (records.isEmpty()) {
+        Empty(
+            stringResource(if (tab == 0) R.string.empty_downloading else R.string.empty_completed),
+            stringResource(if (tab == 0) R.string.empty_downloading_hint else R.string.empty_completed_hint),
+            modifier,
+        )
+        return
+    }
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(records, key = { it.id.value }) { rec ->
+            ItemRow(rec, onEvent, onOpen, thumbnail, onDelete = { onDelete(rec) }, Modifier.animateItem())
+        }
+    }
+}
+
+@Composable
+private fun Empty(title: String, hint: String, modifier: Modifier) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(painterResource(UiR.drawable.nyxel_mark), contentDescription = null, Modifier.size(72.dp), tint = NyxelColors.PanelBorder)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = NyxelColors.Text)
+        Text(hint, style = MaterialTheme.typography.bodyMedium, color = NyxelColors.TextMuted, textAlign = TextAlign.Center)
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -157,112 +244,123 @@ private fun ItemRow(
     onEvent: (LibraryEvent) -> Unit,
     onOpen: (String, String?) -> Unit,
     thumbnail: suspend (DownloadRecord) -> ByteArray?,
-    onLongPress: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier,
 ) {
     val st = rec.state
-    val done = st as? DownloadState.Completed
     val title = rec.media.title
-    val openCd = stringResource(R.string.open_cd, title)
-    val click = if (done != null) { { onOpen(done.media.contentUri, rec.mimeHint()) } } else { {} }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(NyxelColors.Panel)
-            .border(1.dp, NyxelColors.PanelBorder, RoundedCornerShape(16.dp))
-            .combinedClickable(onClick = click, onLongClick = onLongPress)
-            .then(if (done != null) Modifier.semantics { contentDescription = openCd } else Modifier)
-            .heightIn(min = 72.dp).padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    val shape = RoundedCornerShape(16.dp)
+    val deleteLabel = stringResource(R.string.delete_action)
+    val touch = when {
+        st is DownloadState.Completed -> Modifier.combinedClickable(
+            onClickLabel = stringResource(R.string.open), onLongClickLabel = deleteLabel, onLongClick = onDelete,
+        ) { onOpen(st.media.contentUri, rec.mimeHint()) }
+        st == DownloadState.Publishing -> Modifier // too late to stop, and done in a moment
+        else -> Modifier.combinedClickable(onLongClickLabel = deleteLabel, onLongClick = onDelete) {}
+    }
+    Column(
+        modifier.fillMaxWidth().clip(shape).background(NyxelColors.Panel).border(1.dp, NyxelColors.PanelBorder, shape)
+            .then(touch).heightIn(min = 72.dp).padding(12.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
-        if (done == null && st !is DownloadState.Failed) {
-            Ring(ringFraction(st), paused = st == DownloadState.Paused, title)
-        } else {
-            // Key on "saved or not": a completed item switches from the site's thumbnail to the saved file's.
-            Thumbnail(rec.id.value to (done != null), { thumbnail(rec) }, Modifier.size(width = 80.dp, height = 45.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (st.isActive) {
+                Ring(st)
+            } else {
+                // Key on "saved or not": a completed item switches from the site's thumbnail to the saved file's.
+                Thumbnail(rec.id.value to (st is DownloadState.Completed), { thumbnail(rec) }, Modifier.size(width = 96.dp, height = 54.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = NyxelColors.Text, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Details(rec)
+            }
+            if (st.isCancellable) {
+                ItemButton(stringResource(R.string.cancel), stringResource(R.string.cancel_cd, title)) { onEvent(LibraryEvent.Cancel(rec.id)) }
+            }
         }
-        Column(Modifier.weight(1f)) {
-            Text(title, color = NyxelColors.Text, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            rec.media.uploader?.let { Text(it, color = NyxelColors.TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            when (st) {
-                is DownloadState.Completed -> Text(formatBytes(st.media.bytes), color = NyxelColors.TextMuted, fontSize = 12.sp)
-                is DownloadState.Failed -> Text(stringResource(st.failure.kind.messageRes()), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                else -> {
-                    val p = (st as? DownloadState.Running)?.progress
-                    val unknown = stringResource(R.string.unknown_size)
-                    val bytes = "${p?.bytesDone?.let(::formatBytes) ?: unknown} / ${p?.bytesTotal?.let(::formatBytes) ?: unknown}"
-                    Text(stringResource(stageStringRes(st)) + "  " + bytes, color = NyxelColors.TextMuted, fontSize = 12.sp)
+        // Its own line: next to the text, two buttons left the title about six characters wide.
+        if (st is DownloadState.Failed) {
+            Row(Modifier.align(Alignment.End)) {
+                ItemButton(stringResource(R.string.remove), stringResource(R.string.remove_cd, title), NyxelColors.TextMuted) {
+                    onEvent(LibraryEvent.Delete(rec.id, alsoFile = false))
                 }
-            }
-        }
-        when (st) {
-            is DownloadState.Completed -> Unit
-            is DownloadState.Failed -> {
                 ItemButton(stringResource(R.string.retry), stringResource(R.string.retry_cd, title)) { onEvent(LibraryEvent.Retry(rec.id)) }
-                ItemButton(stringResource(R.string.remove), stringResource(R.string.remove_cd, title)) { onEvent(LibraryEvent.Delete(rec.id, alsoFile = false)) }
             }
-            else -> ItemButton(stringResource(R.string.cancel), stringResource(R.string.cancel_cd, title)) { onEvent(LibraryEvent.Cancel(rec.id)) }
         }
     }
 }
 
 @Composable
-private fun ItemButton(label: String, description: String, onClick: () -> Unit) {
+private fun Details(rec: DownloadRecord) {
+    when (val st = rec.state) {
+        is DownloadState.Completed -> {
+            Detail(rec.media.uploader)
+            Detail(listOfNotNull(rec.choice.shortLabel(), rec.media.durationSec?.let(::formatDuration), formatBytes(st.media.bytes)).joinToString(" · "))
+        }
+        is DownloadState.Failed -> Detail(stringResource(st.failure.kind.messageRes()), MaterialTheme.colorScheme.error, maxLines = 3)
+        else -> {
+            val p = (st as? DownloadState.Running)?.progress
+            val percent = if (st is DownloadState.Running) ringFraction(st) else null
+            val status = listOfNotNull(
+                stringResource(stageStringRes(st)),
+                percent?.let { stringResource(R.string.percent, (it * 100).toInt()) },
+                p?.etaSec?.takeIf { percent != null }?.let { stringResource(R.string.time_left, formatDuration(it)) },
+            )
+            Detail(status.joinToString(" · "), NyxelColors.Text)
+            Detail(if (percent != null) transferText(p) else rec.choice.shortLabel())
+        }
+    }
+}
+
+@Composable
+private fun Detail(text: String?, color: Color = NyxelColors.TextMuted, maxLines: Int = 1) {
+    if (text.isNullOrEmpty()) return
+    Text(
+        text, color = color, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "lnum, tnum"),
+        maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun ItemButton(label: String, description: String, color: Color = NyxelColors.Star, onClick: () -> Unit) {
     TextButton(
         onClick,
-        Modifier.defaultMinSize(minWidth = MinTouch, minHeight = 48.dp).semantics { contentDescription = description },
-    ) { Text(label, color = NyxelColors.Star) }
+        Modifier.defaultMinSize(minWidth = MinTouch, minHeight = MinTouch).semantics { contentDescription = description },
+    ) { Text(label, color = color) }
+}
+
+/** The number is left to the status line next to it, which also has room for "merging" or "waiting". */
+@Composable
+private fun Ring(state: DownloadState) {
+    ProgressRing(ringFraction(state), Modifier.padding(horizontal = 4.dp).size(48.dp), paused = state == DownloadState.Paused)
 }
 
 @Composable
-private fun Ring(fraction: Float, paused: Boolean, title: String) {
-    val pct = (fraction * 100).toInt()
-    val cd = stringResource(R.string.progress_cd, title, pct)
-    Box(Modifier.size(48.dp).semantics { contentDescription = cd }, Alignment.Center) {
-        Canvas(Modifier.size(48.dp)) {
-            val stroke = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
-            val inset = stroke.width / 2
-            val arcSize = Size(size.width - stroke.width, size.height - stroke.width)
-            drawArc(NyxelColors.PanelBorder, 0f, 360f, false, Offset(inset, inset), arcSize, style = stroke)
-            if (fraction > 0f) {
-                val sweep = Brush.sweepGradient(listOf(RingStart, RingMid, RingEnd, RingStart), center)
-                // Sweep gradients start at 3 o'clock; rotate so the arc starts at 12.
-                rotate(-90f) {
-                    if (paused) drawArc(NyxelColors.Paused, 0f, 360f * fraction, false, Offset(inset, inset), arcSize, style = stroke)
-                    else drawArc(sweep, 0f, 360f * fraction, false, Offset(inset, inset), arcSize, style = stroke)
-                }
-            }
-        }
-        Text("$pct", color = if (paused) NyxelColors.TextMuted else NyxelColors.Text, fontSize = 11.sp)
-    }
-}
-
-private val RingStart = androidx.compose.ui.graphics.Color(0xFF6A4BFF)
-private val RingMid = androidx.compose.ui.graphics.Color(0xFFA86BFF)
-private val RingEnd = androidx.compose.ui.graphics.Color(0xFFE58BFF)
-
-@Composable
-private fun DeleteDialog(showFileOption: Boolean, onConfirm: (Boolean) -> Unit, onDismiss: () -> Unit) {
+private fun DeleteDialog(title: String, showFileOption: Boolean, onConfirm: (Boolean) -> Unit, onDismiss: () -> Unit) {
     var alsoFile by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.delete_title)) },
         text = {
-            if (showFileOption) {
-                val label = stringResource(R.string.delete_also_file)
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).combinedClickableOnly { alsoFile = !alsoFile },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(alsoFile, onCheckedChange = null, Modifier.semantics { contentDescription = label })
-                    Spacer(Modifier.width(8.dp))
-                    Text(label)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (showFileOption) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = MinTouch).toggleable(alsoFile, role = Role.Checkbox) { alsoFile = it },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(alsoFile, onCheckedChange = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.delete_also_file))
+                    }
                 }
             }
         },
         confirmButton = {
-            TextButton({ onConfirm(showFileOption && alsoFile) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.delete_confirm)) }
+            TextButton({ onConfirm(showFileOption && alsoFile) }, Modifier.heightIn(min = MinTouch)) { Text(stringResource(R.string.delete_confirm)) }
         },
         dismissButton = {
-            TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.dialog_cancel)) }
+            TextButton(onDismiss, Modifier.heightIn(min = MinTouch)) { Text(stringResource(R.string.dialog_cancel)) }
         },
     )
 }

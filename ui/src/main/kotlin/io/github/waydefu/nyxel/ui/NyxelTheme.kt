@@ -20,20 +20,25 @@ object NyxelColors {
     val TextMuted = Color(0xFFA79FC9)
     val Star = Color(0xFFE9D9A6)
     val Paused = Color(0xFF5B4A8A)
-    val MainGradient = Brush.linearGradient(listOf(Color(0xFF4A2BD8), Color(0xFF7E3FEF), Color(0xFFA445D2)))
+    val MainGradient = Brush.linearGradient(0f to Color(0xFF4A2BD8), 0.55f to Color(0xFF7E3FEF), 1f to Color(0xFFA445D2))
     val LightGradient = Brush.linearGradient(listOf(Color(0xFFC4B2FF), Color(0xFFE8B4FF)))
-    val RingGradient = Brush.linearGradient(listOf(Color(0xFF6A4BFF), Color(0xFFA86BFF), Color(0xFFE58BFF)))
+    val Ring = listOf(Color(0xFF6A4BFF), Color(0xFFA86BFF), Color(0xFFE58BFF))
+    val RingGradient = Brush.linearGradient(Ring)
 }
 
 private val scheme = darkColorScheme(
-    primary = Color(0xFF7E3FEF),
-    onPrimary = Color.White,
+    // The light end of the palette: Material also uses primary as text on dark panels (dialog buttons), where the main
+    // gradient's violet is only about 3:1. Filled buttons are PrimaryButton, not Material's.
+    primary = Color(0xFFC4B2FF),
+    onPrimary = NyxelColors.Background,
     background = NyxelColors.Background,
     onBackground = NyxelColors.Text,
     surface = NyxelColors.Panel,
     onSurface = NyxelColors.Text,
     surfaceVariant = NyxelColors.PanelRaised,
     onSurfaceVariant = NyxelColors.TextMuted,
+    surfaceContainerLow = NyxelColors.Panel, // bottom sheet
+    surfaceContainerHigh = NyxelColors.PanelRaised, // dialogs
     outline = NyxelColors.PanelBorder,
 )
 

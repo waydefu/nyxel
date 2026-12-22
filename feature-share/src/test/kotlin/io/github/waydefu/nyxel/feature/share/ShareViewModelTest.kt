@@ -7,8 +7,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -29,21 +33,23 @@ class ShareViewModelTest {
         initial: Settings = Settings(),
         var completed: List<DownloadRecord> = emptyList(),
         var enqueueError: Exception? = null,
+        active: List<DownloadRecord> = emptyList(),
     ) : ShareDependencies {
+        var onUpdate: () -> EngineUpdate = { error("unused") }
         val settingsFlow = MutableStateFlow(initial)
         val enqueued = mutableListOf<Pair<DownloadRequest, MediaSnapshot>>()
         override val engine = object : MediaEngine {
             override suspend fun probe(url: SourceUrl, auth: AuthContext) = probe
             override fun download(request: DownloadRequest, workDir: File): Flow<EngineEvent> = emptyFlow()
             override suspend fun version(): Outcome<String> = error("unused")
-            override suspend fun update(): Outcome<EngineUpdate> = error("unused")
+            override suspend fun update(): Outcome<EngineUpdate> = Outcome.Ok(onUpdate())
         }
         override val settings = object : SettingsStore {
             override val settings: Flow<Settings> = settingsFlow
             override suspend fun update(transform: (Settings) -> Settings) { settingsFlow.value = transform(settingsFlow.value) }
         }
         override val store = object : DownloadStore {
-            override fun observeActive(): Flow<List<DownloadRecord>> = emptyFlow()
+            override fun observeActive(): Flow<List<DownloadRecord>> = flowOf(active)
             override fun observeCompleted(): Flow<List<DownloadRecord>> = emptyFlow()
             override fun observeFailed(): Flow<List<DownloadRecord>> = emptyFlow()
             override suspend fun get(id: DownloadId): DownloadRecord? = null
@@ -95,7 +101,7 @@ class ShareViewModelTest {
         val vm = ShareViewModel(d, url)
         val row = (vm.state.value as ShareUiState.Menu).menu.sections.first().rows.first()
         vm.pick(row)
-        assertEquals(ShareUiState.Done, vm.state.value)
+        assertEquals(ShareUiState.Enqueued, vm.state.value)
         assertEquals(Settings(MediaKind.VIDEO, FormatChoice.Video(1080, 60, false), null), d.settingsFlow.value)
         val (req, snap) = d.enqueued.single()
         assertEquals(FormatChoice.Video(1080, 60, false), req.choice)
@@ -117,7 +123,8 @@ class ShareViewModelTest {
         assertTrue(vm.state.value is ShareUiState.AlreadyDownloaded)
         assertTrue(d.enqueued.isEmpty())
         vm.downloadAgain()
-        assertEquals(ShareUiState.Done, vm.state.value)
+        vm.downloadAgain() // double tap
+        assertEquals(ShareUiState.Enqueued, vm.state.value)
         assertEquals(1, d.enqueued.size)
     }
 
@@ -134,6 +141,49 @@ class ShareViewModelTest {
         val d = Deps(Outcome.Ok(info), enqueueError = IllegalStateException("boom"))
         val vm = ShareViewModel(d, url)
         vm.pick((vm.state.value as ShareUiState.Menu).menu.sections.first().rows.first())
-        assertEquals(ShareUiState.Error(FailureKind.UNKNOWN), vm.state.value)
+        assertEquals(ShareUiState.Error(FailureKind.UNKNOWN, canRetry = true), vm.state.value)
+        d.enqueueError = null
+        vm.retry()
+        vm.pick((vm.state.value as ShareUiState.Menu).menu.sections.first().rows.first())
+        assertEquals(ShareUiState.Enqueued, vm.state.value)
+    }
+
+    @Test fun `double tap downloads once`() = runTest {
+        val d = Deps(Outcome.Ok(info))
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler)) // so that the first tap has not finished yet
+        val vm = ShareViewModel(d, url)
+        advanceUntilIdle()
+        val rows = (vm.state.value as ShareUiState.Menu).menu.sections.first().rows
+        vm.pick(rows[0]); vm.pick(rows[1])
+        advanceUntilIdle()
+        assertEquals(1, d.enqueued.size)
+    }
+
+    @Test fun `retry reads the site again`() {
+        val d = Deps(Outcome.Err(Failure(FailureKind.NETWORK, null, true)))
+        val vm = ShareViewModel(d, url)
+        assertEquals(ShareUiState.Error(FailureKind.NETWORK, canRetry = true), vm.state.value)
+        d.probe = Outcome.Ok(info)
+        vm.retry()
+        assertTrue(vm.state.value is ShareUiState.Menu)
+    }
+
+    private val outdated = Outcome.Err(Failure(FailureKind.ENGINE_OUTDATED, null, false))
+
+    @Test fun `outdated engine is updated and the site read again`() {
+        val d = Deps(outdated)
+        d.onUpdate = { d.probe = Outcome.Ok(info); EngineUpdate("1", "2", true) }
+        assertTrue(ShareViewModel(d, url).state.value is ShareUiState.Menu)
+    }
+
+    @Test fun `nothing newer is not blamed on the user`() {
+        val d = Deps(outdated)
+        d.onUpdate = { EngineUpdate("2", "2", false) }
+        assertEquals(ShareUiState.Error(FailureKind.SITE_FAILED, canRetry = true), ShareViewModel(d, url).state.value)
+    }
+
+    @Test fun `engine is not updated under a running download`() {
+        val d = Deps(outdated, active = listOf(record().copy(state = DownloadState.Running())))
+        assertEquals(ShareUiState.Error(FailureKind.ENGINE_OUTDATED), ShareViewModel(d, url).state.value) // onUpdate throws
     }
 }

@@ -1,6 +1,7 @@
 package io.github.waydefu.nyxel.core
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
 
 @JvmInline value class DownloadId(val value: String)
 
@@ -76,6 +77,10 @@ fun DownloadState.on(event: DownloadEvent): DownloadState? = when (event) {
     DownloadEvent.Interrupted ->
         if (this is DownloadState.Running || this == DownloadState.Publishing) DownloadState.Queued else null
 }
+
+/** Whether a download other than [except] is using the engine right now; its files must not be replaced under it. */
+suspend fun DownloadStore.isEngineInUse(except: DownloadId? = null): Boolean =
+    observeActive().firstOrNull().orEmpty().any { it.id != except && it.state is DownloadState.Running }
 
 /** Whether [DownloadController.cancel] still does anything. */
 val DownloadState.isCancellable: Boolean get() = on(DownloadEvent.Cancel) != null

@@ -3,7 +3,6 @@ package io.github.waydefu.nyxel.download
 import io.github.waydefu.nyxel.core.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -85,11 +84,11 @@ class DownloadRunner(
 
     /**
      * Null when a newer yt-dlp was installed, else the failure to report. Not while another download runs: the update
-     * replaces the files that process is still loading code from.
+     * replaces files that process may still load code from.
      */
     private suspend fun updateEngineBecauseOf(id: DownloadId, failure: Failure): Failure? {
         if (!failure.kind.mayNeedEngineUpdate) return failure
-        if (store.observeActive().first().any { it.id != id && it.state is DownloadState.Running }) return failure
+        if (store.isEngineInUse(except = id)) return failure
         store.transition(id, DownloadEvent.Progressed(progress(Stage.UPDATING_ENGINE)))
         val remaining = engine.updateBecauseOf(failure)
         log.info(TAG, "${id.value} ${failure.kind}: ${if (remaining == null) "engine updated, trying again" else "no newer engine"}")
