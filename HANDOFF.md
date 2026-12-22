@@ -10,12 +10,13 @@
 - 發布：[v0.1.0](https://github.com/waydefu/nyxel/releases/tag/v0.1.0)（pre-release，2026-12-18）由 `release.yml` 在推 tag 時編譯、用正式金鑰簽章並發布（#24）；CI 每次也會留一份 debug APK（#23，14 天）。流程與金鑰保管見 `.claude/skills/nyxel-build/SKILL.md` §Releasing。維護者手機已改裝這個正式簽章版（先移除了 debug 版，App 內資料已清空）；之後的實機驗收用正式版做，下一版調高 `versionCode`／`versionName` 後可直接覆蓋更新。
 - 遠端還留著已合併的 `phase1/share-ui`、`phase1/library`、`phase1/app-wiring` 分支，可以刪（等維護者決定）。
 - **0.2.0（尚未發布）**：可靠性與介面整批修正，版本號已調成 0.2.0／versionCode 2。重點：分段缺漏不再存成「已完成」；存檔中不能取消；暫存檔跟紀錄一起清；HTTP 403 自動更新 yt-dlp 並重試一次；整個下載一個進度；下載前檢查空間；release 版用 R8 移除沒用到的程式（不改名）；資料庫 schema 匯出到 `data/schemas/`。設計理由寫在 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §5、§9。
+- **0.2.0 的介面第二批（2026-12-22）**：總速度面板右側改成立體黑洞儀表（SPEC §9，AGSL，沒有新函式庫）；每種狀態的圓環形狀不同；已完成項目有「⋮」選單（開啟、分享、刪除）；格式選單固定影片在前；「貼上網址」從第 2 期提前。儀表在手機上的流暢度與耗電還沒量過（清單 U3）。
 - **發布 0.2.0 之前一定要在手機上跑 E9**（正式版、清空資料）：R8 是第一次開，解壓 Python、更新 yt-dlp、合併與轉檔只有 arm64 實機能完整驗到。通過後再推 tag `v0.2.0`。
 - **App 改從本倉庫更新 yt-dlp**：合併後、發布 0.2.0 之前，先到 Actions 跑一次「yt-dlp for the app」，否則 App 按更新會顯示網路中斷。之後每次要給 App 新版都跑一次，做法見 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §8。
 
 ## 實機驗收還差什麼
 
-已通過：E1–E4、S1–S3。部分：D2（只測影片）、Q4（只看到完成通知）。還沒測：E5–E10、D1、D3、S4–S5、Q1–Q3、Q5–Q6、L1–L6、U1–U2。
+已通過：E1–E4、S1–S3。部分：D2（只測影片）、Q4（只看到完成通知）。還沒測：E5–E10、D1、D3、S4–S5、Q1–Q3、Q5–Q6、L1–L9、U1–U3、S6。
 
 - 第 1 期驗收條件是「YouTube 影片、音樂各一支成功」：音樂（MP3，E6）是最優先的一項。
 - 新功能各自的項目：設定頁 E2／E8／D3、縮圖 S5／L5、字型 U1、0.2.0 的 E7／E9／E10／Q5／Q6／L6／U2。
