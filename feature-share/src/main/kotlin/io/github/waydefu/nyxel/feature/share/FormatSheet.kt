@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -88,12 +91,7 @@ fun FormatSheet(
                         Modifier.padding(top = 8.dp).semantics { heading() },
                     )
                     // Chunked rows, not a lazy grid: the sheet already scrolls.
-                    section.rows.chunked(if (video) 3 else 4).forEach { chunk ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            chunk.forEach { Tile(it, Modifier.weight(1f), onPick) }
-                            repeat((if (video) 3 else 4) - chunk.size) { Box(Modifier.weight(1f)) }
-                        }
-                    }
+                    Tiles(section.rows, columns = if (video) 3 else 4, onPick)
                     if (section.rows.any { it.choice == FormatChoice.Audio(AudioPreset.MP3_320) }) {
                         Text(
                             stringResource(R.string.share_mp3_320_note),
@@ -102,6 +100,7 @@ fun FormatSheet(
                         )
                     }
                 }
+                if (state.rest != Rest.NOT_EXPECTED) LateFormats(state.menu.late, reading = state.rest == Rest.READING, onPick)
             }
             is ShareUiState.AlreadyDownloaded -> {
                 Header(state.info, thumbnail)
@@ -112,6 +111,39 @@ fun FormatSheet(
                 }
             }
             ShareUiState.Enqueued, ShareUiState.Done -> Unit
+        }
+    }
+}
+
+@Composable
+private fun Tiles(rows: List<FormatMenu.Row>, columns: Int, onPick: (FormatMenu.Row) -> Unit) = rows.chunked(columns).forEach { chunk ->
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        chunk.forEach { Tile(it, Modifier.weight(1f), onPick) }
+        repeat(columns - chunk.size) { Box(Modifier.weight(1f)) }
+    }
+}
+
+/** Always one row of tiles high: the sheet stands on the bottom edge, so growing would move every tile above. */
+@Composable
+private fun LateFormats(rows: List<FormatMenu.Row>, reading: Boolean, onPick: (FormatMenu.Row) -> Unit) {
+    BilingualText(
+        stringResource(R.string.share_section_late),
+        stringResource(R.string.share_section_late_en),
+        Modifier.padding(top = 8.dp).semantics { heading() },
+    )
+    if (rows.size > 3) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            rows.forEach { Tile(it, Modifier.width(112.dp), onPick) }
+        }
+    } else if (rows.isNotEmpty()) {
+        Tiles(rows, columns = 3, onPick)
+    } else {
+        Box(Modifier.fillMaxWidth().heightIn(min = 72.dp), contentAlignment = Alignment.CenterStart) {
+            Text(
+                stringResource(if (reading) R.string.share_late_reading else R.string.share_late_none),
+                color = NyxelColors.TextMuted,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
     }
 }
@@ -230,6 +262,13 @@ private val previewInfo = MediaInfo(
 @Preview @Composable private fun MenuPreview() = NyxelTheme {
     FormatSheet(
         ShareUiState.Menu(previewInfo, FormatMenu.build(previewInfo, io.github.waydefu.nyxel.core.Settings())),
+        {}, {}, {}, {},
+    )
+}
+
+@Preview @Composable private fun ReadingRestPreview() = NyxelTheme {
+    FormatSheet(
+        ShareUiState.Menu(previewInfo, FormatMenu.build(previewInfo, io.github.waydefu.nyxel.core.Settings()), Rest.READING),
         {}, {}, {}, {},
     )
 }

@@ -78,6 +78,8 @@ sealed interface Outcome<out T> {
 // ── 下載引擎：全專案唯一會碰到 yt-dlp 的介面 ────────────────────
 interface MediaEngine {
     suspend fun probe(url: SourceUrl, auth: AuthContext = AuthContext.None): Outcome<MediaInfo>
+    /** 較快但可能少幾個格式的 probe，與它同時跑；這個網站沒有較快的讀法時回 null。 */
+    suspend fun probeQuick(url: SourceUrl, auth: AuthContext = AuthContext.None): Outcome<MediaInfo>? = null
     /** 冷 Flow；取消收集＝中止程序並保留暫存檔，再呼叫一次即續傳。最後一個事件必為 Finished 或 Failed。 */
     fun download(request: DownloadRequest, workDir: File): Flow<EngineEvent>
     suspend fun version(): String
@@ -202,11 +204,17 @@ sequenceDiagram
   participant L as :feature-library
   U->>S: 分享網址（ACTION_SEND）
   S->>S: SourceUrl.parse；不合法就顯示原因並結束
-  S->>E: probe(url)
-  Note over S: 這 2–5 秒顯示灰色佔位框
-  E-->>S: MediaInfo
+  par 同時讀兩次
+    S->>E: probeQuick(url)（只有 YouTube）
+  and
+    S->>E: probe(url)
+  end
+  Note over S: 顯示灰色佔位框
+  E-->>S: 較快的 MediaInfo（約 3 秒）
   S->>S: FormatMenu.build(info, settings)（標亮上次選擇）
-  U->>S: 點一列
+  E-->>S: 完整的 MediaInfo
+  S->>S: FormatMenu.build(全部, settings, shown = 較快的)：多出來的放在最下面
+  U->>S: 點一列（可以在補齊之前；還在讀的就停掉）
   S->>D: findCompleted(mediaId)；有就問「再下載一份／取消」
   S->>C: enqueue(request, snapshot)
   C->>D: insert(Queued)
@@ -340,7 +348,7 @@ data class Failure(val kind: FailureKind, val detail: String?, val retryable: Bo
 | 情況 | 流程 |
 |---|---|
 | 執行期的 yt-dlp（每週背景＋手動） | `MediaEngine.update()` 只安裝本倉庫 `yt-dlp` 發布頁上的版本，不連 yt-dlp 官方：讀 `latest.json`（版本＋SHA-256）→ 版本不同才下載 → 核對 SHA-256 → 換上去跑 `--version`，跑不起來就換回舊檔並回報 `ENGINE_BROKEN`。結果與新舊版本寫進紀錄 |
-| 放新版給 App（維護者） | GitHub → Actions →「yt-dlp for the app」→ Run workflow，版本留空就是最新版。流程從官方下載、核對官方的 SHA2-256SUMS、試跑，再放上發布頁。要退版就填舊版本再跑一次。沒有人按，App 就停在目前的版本；YouTube 改版後要記得來按 |
+| 放新版給 App（維護者） | GitHub → Actions →「yt-dlp for the app」→ Run workflow，版本留空就是最新版。流程從官方下載、核對官方的 SHA2-256SUMS、試跑，再放上發布頁。要退版就填舊版本再跑一次。沒有人按，App 就停在目前的版本；YouTube 改版後要記得來按。先確認新版還有 `visionos` 用戶端（`--extractor-args "youtube:player_client=visionos"` 沒有出現 `Skipping unsupported client`），否則分享時的快速清單會變成多做一次完整讀取 |
 | 升級 `youtubedl-android` 函式庫 | Dependabot PR → `scripts/record-fixtures.sh` 重錄樣本 → 解析與參數測試 → 實機清單的「引擎」段 → 合併 |
 | 網站改版或 HTTP 403 造成下載失敗 | App 自動更新 yt-dlp 並重試一次（探測與下載都會）。還不行就依序看：`YtDlpErrorMapper`（訊息有沒有被歸成 `UNKNOWN`）→ `YtDlpInfoParser`（欄位）→ `YtDlpArgs`（格式選擇）。三個檔都在 `:engine-ytdlp`，修正附上新的樣本檔當測試 |
 

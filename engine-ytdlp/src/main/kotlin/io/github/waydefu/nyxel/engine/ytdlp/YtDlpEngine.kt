@@ -48,9 +48,22 @@ class YtDlpEngine internal constructor(
         runner.warmUp()
     }
 
-    override suspend fun probe(url: SourceUrl, auth: AuthContext): Outcome<MediaInfo> = try {
+    override suspend fun probe(url: SourceUrl, auth: AuthContext): Outcome<MediaInfo> =
+        read(url, auth, YtDlpArgs.probeArgs(url, auth))
+
+    override suspend fun probeQuick(url: SourceUrl, auth: AuthContext): Outcome<MediaInfo>? {
+        val args = YtDlpArgs.quickProbeArgs(url, auth) ?: return null
+        // An older yt-dlp, like the one inside the APK, ignores the unknown client and does the full, slow read twice.
+        val version = runner.knownVersion() ?: return null
+        if (version < YtDlpArgs.QUICK_PROBE_MIN_VERSION) return null
+        // Without both kinds it is too short a list to show: the music tiles would come late, and far from their place.
+        return read(url, auth, args).takeIf { it !is Outcome.Ok || (it.value.video.isNotEmpty() && it.value.audio.isNotEmpty()) }
+    }
+
+    /** Also keeps the JSON, so that the download can start from it; if its links fail, [download] reads the site again. */
+    private suspend fun read(url: SourceUrl, auth: AuthContext, args: List<String>): Outcome<MediaInfo> = try {
         val r = runCancellable("nyxel-probe-") { pid ->
-            runner.run(YtDlpArgs.probeArgs(url, auth), processId = pid, needsFfmpeg = false, onLine = null)
+            runner.run(args, processId = pid, needsFfmpeg = false, onLine = null)
         }
         if (r.exitCode != 0) {
             Outcome.Err(YtDlpErrorMapper.map(r.exitCode, r.err))

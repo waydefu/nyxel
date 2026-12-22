@@ -8,8 +8,8 @@ val releaseKeystore = providers.environmentVariable("NYXEL_KEYSTORE_FILE").orNul
 android {
     defaultConfig {
         // Bump both for every release; the tag must be v<versionName> (release.yml checks it).
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
     }
     // Drops unused code and resources but renames nothing, so an exported crash log still names our classes. R8 moves
     // code between methods though: exact line numbers need the mapping file that release.yml publishes with the APK.

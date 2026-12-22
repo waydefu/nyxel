@@ -17,6 +17,9 @@ internal class RunResult(val exitCode: Int, val out: String, val err: String)
 internal interface CommandRunner {
     suspend fun warmUp()
     suspend fun version(): String
+
+    /** [version] as far as it is known without running yt-dlp. */
+    suspend fun knownVersion(): String? = null
     suspend fun update(current: String?): Boolean
     suspend fun run(
         args: List<String>,
@@ -32,7 +35,9 @@ internal class YtDlpRunner(context: Context) : CommandRunner {
     private val app = context.applicationContext
     private val cacheDir = File(app.cacheDir, "yt-dlp")
     // Where the library unpacks its bundled yt-dlp and runs it from (YoutubeDL.init_ytdlp in 0.18.1).
-    private val updater = YtDlpUpdater(File(app.noBackupFilesDir, "youtubedl-android/yt-dlp/yt-dlp"))
+    private val binary = File(app.noBackupFilesDir, "youtubedl-android/yt-dlp/yt-dlp")
+    private val updater = YtDlpUpdater(binary)
+    private val versionNote = YtDlpVersionNote(binary, File(app.noBackupFilesDir, "yt-dlp-version"))
     private val pluginDir = File(app.noBackupFilesDir, "yt-dlp-plugins")
     private val ytDlpInitLock = Mutex()
     private val ffmpegInitLock = Mutex()
@@ -62,12 +67,18 @@ internal class YtDlpRunner(context: Context) : CommandRunner {
         }
     }
 
-    override suspend fun warmUp() = ensureYtDlpInit()
+    override suspend fun warmUp() {
+        ensureYtDlpInit()
+        withContext(Dispatchers.IO) { YtDlpPlayerCache.pruneScripts(app.cacheDir) }
+        if (knownVersion() == null) version()
+    }
 
     override suspend fun version(): String = withContext(Dispatchers.IO) {
         ensureYtDlpInit()
-        YoutubeDL.getInstance().execute(YoutubeDLRequest(emptyList()).addOption("--version")).out.trim()
+        versionNote.refresh { YoutubeDL.getInstance().execute(YoutubeDLRequest(emptyList()).addOption("--version")).out.trim() }
     }
+
+    override suspend fun knownVersion(): String? = withContext(Dispatchers.IO) { versionNote.read() }
 
     /** @return true when a new binary was installed, false when [current] is the released version. */
     override suspend fun update(current: String?): Boolean = withContext(Dispatchers.IO) {
@@ -110,6 +121,7 @@ internal class YtDlpRunner(context: Context) : CommandRunner {
             RunResult(1, "", e.message.orEmpty())
         } finally {
             YtDlpPlayerCache.prune(cacheDir)
+            YtDlpPlayerCache.pruneScripts(app.cacheDir) // the library makes this folder yt-dlp's TMPDIR
         }
     }
 
