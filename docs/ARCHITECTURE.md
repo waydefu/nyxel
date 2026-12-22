@@ -205,7 +205,7 @@ sequenceDiagram
   S->>E: probe(url)
   Note over S: 這 2–5 秒顯示灰色佔位框
   E-->>S: MediaInfo
-  S->>S: FormatMenu.build(info, settings)（排序、標亮上次選擇）
+  S->>S: FormatMenu.build(info, settings)（標亮上次選擇）
   U->>S: 點一列
   S->>D: findCompleted(mediaId)；有就問「再下載一份／取消」
   S->>C: enqueue(request, snapshot)
@@ -288,7 +288,7 @@ data class Failure(val kind: FailureKind, val detail: String?, val retryable: Bo
 |---|---|---|
 | `:core` 規則（狀態轉移、`FileNames`、`Redactor`、`SourceUrl`） | 表格式單元測試 | JVM，每次 PR |
 | `:engine-ytdlp` 的三個純函式 | 解析：用 `scripts/record-fixtures.sh` 錄下的真實 yt-dlp JSON；參數：對照預期字串；錯誤：真實 stderr 樣本 | JVM，每次 PR |
-| `:feature-share` 的 `FormatMenu.build` | SPEC §3 第 3 點逐條一個案例（上次類型排前、標亮、沒有該畫質時往下不往上、第一次使用） | JVM，每次 PR |
+| `:feature-share` 的 `FormatMenu.build` | SPEC §3 第 3 點逐條一個案例（順序固定、只標亮最近一次選的、沒有該畫質時往下不往上、第一次使用） | JVM，每次 PR |
 | 各功能的畫面狀態 | `ViewModel` 輸出 `StateFlow<UiState>`，用 `:testing` 的假物件驅動；Composable 一律是 `(state, onEvent)` 的無狀態函式 | JVM，每次 PR |
 | `DownloadRunner`、`pickNext`、`DownloadReconciler` | 假引擎照劇本發事件（成功、中途失敗、取消） | JVM，每次 PR |
 | Room 查詢與 migration、MediaStore 寫入 | instrumented 測試 | 實機，動到 `:data` 時 |

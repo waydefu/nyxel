@@ -21,7 +21,11 @@ data class FormatMenu(val sections: List<Section>) {
                 compareByDescending<VideoOption> { it.height }
                     .thenByDescending { it.fps }.thenByDescending { it.hdr },
             )
-            val pick = settings.lastVideo?.let { last -> videos.firstOrNull { !it.choice().isAbove(last) } }
+            // Both choices are remembered, but only the one used last is marked. The order never changes: a tile that
+            // moves gets hit by mistake.
+            val lastVideo = settings.lastVideo?.takeIf { settings.lastKind != MediaKind.AUDIO }
+            val lastAudio = settings.lastAudio?.takeIf { settings.lastKind != MediaKind.VIDEO }
+            val pick = lastVideo?.let { last -> videos.firstOrNull { !it.choice().isAbove(last) } }
             val video = Section(
                 MediaKind.VIDEO,
                 videos.map { Row(it.choice(), it.estimatedBytes, highlighted = it === pick) },
@@ -29,11 +33,10 @@ data class FormatMenu(val sections: List<Section>) {
             val audio = Section(
                 MediaKind.AUDIO,
                 info.audio.sortedBy { it.preset.ordinal }.map {
-                    Row(FormatChoice.Audio(it.preset), it.estimatedBytes, highlighted = it.preset == settings.lastAudio)
+                    Row(FormatChoice.Audio(it.preset), it.estimatedBytes, highlighted = it.preset == lastAudio)
                 },
             )
-            val ordered = if (settings.lastKind == MediaKind.AUDIO) listOf(audio, video) else listOf(video, audio)
-            return FormatMenu(ordered.filter { it.rows.isNotEmpty() })
+            return FormatMenu(listOf(video, audio).filter { it.rows.isNotEmpty() })
         }
 
         private fun VideoOption.choice() = FormatChoice.Video(height, fps, hdr)
