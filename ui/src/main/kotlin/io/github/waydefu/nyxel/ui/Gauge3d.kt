@@ -42,7 +42,8 @@ fun Gauge3d(input: GaugeInput, modifier: Modifier = Modifier) {
     val resources = LocalResources.current
     val shaders = remember { GaugeShaders.load { resources.openRawResource(R.raw.gauge).bufferedReader().use { it.readText() } } }
     if (shaders == null) {
-        Box(modifier.aspectRatio(GAUGE_ASPECT)) { ProgressRing(input.fraction, Modifier.fillMaxSize().aspectRatio(1f)) }
+        val stage = if (input.downloading + input.finishing > 0) RingStage.DOWNLOADING else RingStage.WAITING
+        Box(modifier.aspectRatio(GAUGE_ASPECT)) { ProgressRing(stage, Modifier.fillMaxSize().aspectRatio(1f), input.fraction) }
         return
     }
     val motion = remember { GaugeMotion().apply { aim(input); snap() } }

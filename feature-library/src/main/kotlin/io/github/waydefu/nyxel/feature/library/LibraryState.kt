@@ -78,8 +78,7 @@ enum class ItemAction { OPEN, SHARE, DELETE }
 /** What the ⋮ menu offers. A failed download has no file to open or share; an active one has its cancel button. */
 fun itemActions(state: DownloadState): List<ItemAction> = when (state) {
     is DownloadState.Completed -> ItemAction.entries
-    is DownloadState.Failed -> listOf(ItemAction.DELETE)
-    else -> emptyList()
+    else -> emptyList() // a failed item has no file, and its remove and retry buttons are in sight
 }
 
 /** The first link among the clipboard's entries, or null. */

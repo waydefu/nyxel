@@ -158,8 +158,10 @@ class LibraryTest {
 
     @Test fun menuOffersOnlyWhatWorks() {
         assertEquals(listOf(ItemAction.OPEN, ItemAction.SHARE, ItemAction.DELETE), itemActions(DownloadState.Completed(saved)))
-        assertEquals(listOf(ItemAction.DELETE), itemActions(DownloadState.Failed(fail)))
-        for (s in listOf(DownloadState.Queued, DownloadState.Waiting, DownloadState.Running(null), DownloadState.Paused, DownloadState.Publishing)) {
+        for (s in listOf(
+            DownloadState.Failed(fail), DownloadState.Queued, DownloadState.Waiting, DownloadState.Running(null),
+            DownloadState.Paused, DownloadState.Publishing,
+        )) {
             assertTrue(itemActions(s).isEmpty())
         }
     }
