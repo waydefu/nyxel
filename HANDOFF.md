@@ -11,9 +11,10 @@
 - 遠端還留著已合併的 `phase1/share-ui`、`phase1/library`、`phase1/app-wiring` 分支，可以刪（等維護者決定）。
 - **0.2.0**：[v0.2.0](https://github.com/waydefu/nyxel/releases/tag/v0.2.0)（pre-release，2026-12-22）已發布，維護者手機已從 v0.1.0 覆蓋更新。可靠性與介面整批修正。重點：分段缺漏不再存成「已完成」；存檔中不能取消；暫存檔跟紀錄一起清；HTTP 403 自動更新 yt-dlp 並重試一次；整個下載一個進度；下載前檢查空間；release 版用 R8 移除沒用到的程式（不改名）；資料庫 schema 匯出到 `data/schemas/`。設計理由寫在 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §5、§9。
 - **0.2.0 的介面第二批（2026-12-22）**：總速度面板右側改成立體黑洞儀表（SPEC §9，AGSL，沒有新函式庫）；每種狀態的圓環形狀不同；已完成項目有「⋮」選單（開啟、分享、刪除）；格式選單固定影片在前；「貼上網址」從第 2 期提前。儀表在手機上的流暢度與耗電還沒量過（清單 U3）。
+- **main 上還沒發布的改動**：`YtDlpVersionNote` 在 yt-dlp 被換檔的同時問到的版本不再記下來；影響很小，不必為它單獨發版。
 - **E9 只差在相簿與音樂 App 播放**：0.2.1 的測試版從空資料開始，用同樣經過 R8 的 release 版，解壓、更新、合併、轉檔都成功（清單 §紀錄）。做法：在另一個工作樹把 `applicationIdSuffix` 設成 `.devtest`、用 debug 金鑰簽章，就能和正式版並存安裝，發布前就測；手機會跳出安裝確認，要使用者在場按。0.2.0 是先發布才測，之後都先用這個做法。
 - **App 從本倉庫更新 yt-dlp**：2026-12-22 已發布 2026.12.12。之後每次要給 App 新版，都到 Actions 跑一次「yt-dlp for the app」，做法見 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §8。
-- **0.2.1（還沒發布）**：刪除已完成項目時「一併刪除檔案」預設勾選；YouTube 先列出大部分畫質、其餘補在最下面（SPEC §3，清單 S7）。完整清單仍要 5 秒左右，沒有快取時 12 秒以上；數字與原因在 [docs/DEVICE_CHECKLIST.md](docs/DEVICE_CHECKLIST.md) §紀錄。較快的讀法靠 yt-dlp 的 `visionos` 用戶端（`YtDlpArgs.quickProbeArgs`）；YouTube 封掉它時 App 會自動退回只等完整清單。先點先下載時，完整讀取會停掉，所以那次不會存下播放器快取。App 內建的 yt-dlp（2025.11.12）沒有這個用戶端，所以剛安裝、還沒更新過的 App 只有完整讀取。發布新的 yt-dlp 給 App 之前，先確認 `visionos` 還在；拿掉後 yt-dlp 只會警告並改做完整讀取，等於白做一次。
+- **0.2.1**：[v0.2.1](https://github.com/waydefu/nyxel/releases/tag/v0.2.1)（pre-release，2026-12-22）已發布，維護者手機已覆蓋更新。刪除已完成項目時「一併刪除檔案」預設勾選；YouTube 先列出大部分畫質、其餘補在最下面（SPEC §3，清單 S7）。完整清單仍要 5 秒左右，沒有快取時 12 秒以上；數字與原因在 [docs/DEVICE_CHECKLIST.md](docs/DEVICE_CHECKLIST.md) §紀錄。較快的讀法靠 yt-dlp 的 `visionos` 用戶端（`YtDlpArgs.quickProbeArgs`）；YouTube 封掉它時 App 會自動退回只等完整清單。先點先下載時，完整讀取會停掉，所以那次不會存下播放器快取。App 內建的 yt-dlp（2025.11.12）沒有這個用戶端，所以剛安裝、還沒更新過的 App 只有完整讀取。發布新的 yt-dlp 給 App 之前，先確認 `visionos` 還在；拿掉後 yt-dlp 只會警告並改做完整讀取，等於白做一次。
 
 ## 實機驗收還差什麼
 
