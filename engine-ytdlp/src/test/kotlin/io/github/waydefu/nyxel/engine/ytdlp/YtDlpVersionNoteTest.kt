@@ -26,4 +26,13 @@ class YtDlpVersionNoteTest {
         note.refresh { binary.writeText("newer"); "2025.11.12" }
         assertNull(note.read())
     }
+
+    @Test fun `an update that is taken back does not leave the new version on the old file`() = runBlocking {
+        val binary = File(dir, "yt-dlp").apply { writeText("old"); setLastModified(1_000_000) }
+        val note = YtDlpVersionNote(binary, File(dir, "note"))
+        note.refresh { binary.writeText("newer"); "2026.12.12" }
+        binary.writeText("old")
+        binary.setLastModified(1_000_000)
+        assertNull(note.read())
+    }
 }
