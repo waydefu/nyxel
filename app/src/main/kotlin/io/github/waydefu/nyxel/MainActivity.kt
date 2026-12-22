@@ -135,7 +135,8 @@ class MainActivity : ComponentActivity() {
      * when the user taps the button (Android tells them that the app read it), and what it reads is never logged.
      */
     private fun paste(): Boolean {
-        val clip = getSystemService(ClipboardManager::class.java).primaryClip ?: return false
+        // Android also answers null to a window without focus: a second tap while the menu opens is not "no link".
+        val clip = getSystemService(ClipboardManager::class.java).primaryClip ?: return !hasWindowFocus()
         val link = pastedLink((0 until clip.itemCount).map { i -> clip.getItemAt(i).run { text ?: uri?.toString() } }) ?: return false
         startActivity(
             Intent(this, ShareActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain")
