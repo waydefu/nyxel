@@ -2,6 +2,8 @@ package io.github.waydefu.nyxel.feature.share
 
 import io.github.waydefu.nyxel.core.*
 import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -36,10 +38,22 @@ class ShareViewModelTest {
         active: List<DownloadRecord> = emptyList(),
     ) : ShareDependencies {
         var onUpdate: () -> EngineUpdate = { error("unused") }
+        var quick: Outcome<MediaInfo>? = null
+        var quickGate: CompletableDeferred<Unit>? = null
+        var fullGate: CompletableDeferred<Unit>? = null
+        var quickCancelled = false
+        var fullCancelled = false
         val settingsFlow = MutableStateFlow(initial)
         val enqueued = mutableListOf<Pair<DownloadRequest, MediaSnapshot>>()
         override val engine = object : MediaEngine {
-            override suspend fun probe(url: SourceUrl, auth: AuthContext) = probe
+            override suspend fun probe(url: SourceUrl, auth: AuthContext): Outcome<MediaInfo> {
+                try { fullGate?.await() } catch (e: CancellationException) { fullCancelled = true; throw e }
+                return probe
+            }
+            override suspend fun probeQuick(url: SourceUrl, auth: AuthContext): Outcome<MediaInfo>? {
+                try { quickGate?.await() } catch (e: CancellationException) { quickCancelled = true; throw e }
+                return quick
+            }
             override fun download(request: DownloadRequest, workDir: File): Flow<EngineEvent> = emptyFlow()
             override suspend fun version(): Outcome<String> = error("unused")
             override suspend fun update(): Outcome<EngineUpdate> = Outcome.Ok(onUpdate())
@@ -185,5 +199,62 @@ class ShareViewModelTest {
     @Test fun `engine is not updated under a running download`() {
         val d = Deps(outdated, active = listOf(record().copy(state = DownloadState.Running())))
         assertEquals(ShareUiState.Error(FailureKind.ENGINE_OUTDATED), ShareViewModel(d, url).state.value) // onUpdate throws
+    }
+
+    private val early = info.copy(video = listOf(VideoOption(1080, 60, false, 900)))
+    private fun ShareViewModel.menu() = state.value as ShareUiState.Menu
+    private fun twoSteps(full: Outcome<MediaInfo>) = Deps(full).apply { quick = Outcome.Ok(early); fullGate = CompletableDeferred() }
+
+    @Test fun `the quick list is shown first and completed later`() {
+        val d = twoSteps(Outcome.Ok(info))
+        val vm = ShareViewModel(d, url)
+        assertEquals(Rest.READING, vm.menu().rest)
+        assertEquals(emptyList<FormatMenu.Row>(), vm.menu().menu.late)
+        d.fullGate!!.complete(Unit)
+        assertEquals(Rest.READ, vm.menu().rest)
+        assertEquals(listOf(FormatChoice.Video(720, 30, false)), vm.menu().menu.late.map { it.choice })
+    }
+
+    @Test fun `picking from the quick list downloads it and stops reading`() {
+        val d = twoSteps(Outcome.Ok(info))
+        val vm = ShareViewModel(d, url)
+        vm.pick(vm.menu().menu.sections.first().rows.first())
+        assertEquals(ShareUiState.Enqueued, vm.state.value)
+        assertTrue(d.fullCancelled)
+        assertEquals(FormatChoice.Video(1080, 60, false), d.enqueued.single().first.choice)
+    }
+
+    @Test fun `a full list that is faster wins and stops the quick one`() {
+        val d = twoSteps(Outcome.Ok(info)).apply { quickGate = CompletableDeferred() }
+        val vm = ShareViewModel(d, url)
+        assertEquals(ShareUiState.Loading, vm.state.value)
+        d.fullGate!!.complete(Unit)
+        assertTrue(d.quickCancelled)
+        assertEquals(Rest.NOT_EXPECTED, vm.menu().rest)
+        assertEquals(2, vm.menu().menu.sections.first().rows.size)
+    }
+
+    @Test fun `a failed quick list is not shown to the user`() {
+        val d = twoSteps(Outcome.Ok(info)).apply { quick = Outcome.Err(Failure(FailureKind.NETWORK, null, true)) }
+        val vm = ShareViewModel(d, url)
+        assertEquals(ShareUiState.Loading, vm.state.value)
+        d.fullGate!!.complete(Unit)
+        assertEquals(Rest.NOT_EXPECTED, vm.menu().rest)
+    }
+
+    @Test fun `the quick list stays when the full one fails, and yt-dlp is left alone`() {
+        val d = twoSteps(outdated)
+        val vm = ShareViewModel(d, url)
+        d.fullGate!!.complete(Unit) // onUpdate throws
+        assertEquals(Rest.READ, vm.menu().rest)
+        assertEquals(early, vm.menu().info)
+    }
+
+    @Test fun `a full list that fails first waits for the quick one`() {
+        val d = Deps(outdated).apply { quick = Outcome.Ok(early); quickGate = CompletableDeferred() }
+        val vm = ShareViewModel(d, url)
+        assertEquals(ShareUiState.Loading, vm.state.value)
+        d.quickGate!!.complete(Unit)
+        assertEquals(early, vm.menu().info)
     }
 }

@@ -25,6 +25,10 @@
     <string name="share_section_video_en">Video</string>
     <string name="share_section_audio">音樂</string>
     <string name="share_section_audio_en">Music</string>
+    <string name="share_section_late">其他畫質</string>
+    <string name="share_section_late_en">More</string>
+    <string name="share_late_reading">正在補齊其他畫質，可以先選上面的。</string>
+    <string name="share_late_none">讀到的畫質都已經列出來了。</string>
     <string name="share_tile_opus">Opus</string>
     <string name="share_tile_m4a">M4A</string>
     <string name="share_tile_320">MP3 320</string>

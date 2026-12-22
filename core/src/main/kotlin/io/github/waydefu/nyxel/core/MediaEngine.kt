@@ -9,6 +9,12 @@ interface MediaEngine {
     suspend fun probe(url: SourceUrl, auth: AuthContext = AuthContext.None): Outcome<MediaInfo>
 
     /**
+     * A faster [probe] that may miss some formats, to run next to it and show something early (SPEC §3). Null when there
+     * is no faster way for this site. A failure here says nothing about the video: only [probe] decides that.
+     */
+    suspend fun probeQuick(url: SourceUrl, auth: AuthContext = AuthContext.None): Outcome<MediaInfo>? = null
+
+    /**
      * Cold flow. Cancelling the collection stops the process and keeps partial files in [workDir];
      * collecting again with the same request resumes. The last event is always [EngineEvent.Finished] or
      * [EngineEvent.Failed].

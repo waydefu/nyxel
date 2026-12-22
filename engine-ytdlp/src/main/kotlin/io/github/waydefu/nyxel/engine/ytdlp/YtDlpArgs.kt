@@ -6,6 +6,7 @@ import io.github.waydefu.nyxel.core.DownloadRequest
 import io.github.waydefu.nyxel.core.FormatChoice
 import io.github.waydefu.nyxel.core.SourceUrl
 import java.io.File
+import java.util.Locale
 
 /** Turns a user choice (meaning) into yt-dlp arguments. SPEC §4 lives here. */
 internal object YtDlpArgs {
@@ -22,6 +23,16 @@ internal object YtDlpArgs {
 
     fun probeArgs(url: SourceUrl, auth: AuthContext): List<String> =
         listOf("-J", "--no-playlist") + cookies(auth) + url.value
+
+    private val YOUTUBE_HOSTS = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be")
+
+    /**
+     * Reads YouTube as a client whose links need no JavaScript challenge: about 3 s instead of 5–12 s, but some formats are
+     * missing (docs/DEVICE_CHECKLIST.md). Null for other sites, and with cookies: that client was only tried without a login.
+     */
+    fun quickProbeArgs(url: SourceUrl, auth: AuthContext): List<String>? =
+        if (auth != AuthContext.None || url.host.lowercase(Locale.ROOT) !in YOUTUBE_HOSTS) null
+        else listOf("--extractor-args", "youtube:player_client=visionos") + probeArgs(url, auth)
 
     fun buildArgs(request: DownloadRequest, workDir: File, infoJson: File? = null): List<String> =
         // --print implies --quiet, which would hide the [Merger]/[ExtractAudio] stage lines: --no-quiet brings them back.

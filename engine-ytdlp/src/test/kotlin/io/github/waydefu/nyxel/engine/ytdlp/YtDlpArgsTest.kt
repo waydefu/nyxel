@@ -78,4 +78,16 @@ class YtDlpArgsTest {
         assertEquals("bv*$s+ba/b$s", a.after("-f"))
         assertEquals("webm/mkv", a.after("--merge-output-format"))
     }
+
+    @Test fun quickProbeIsForYouTubeWithoutLogin() {
+        fun quick(u: String, auth: AuthContext = AuthContext.None) = YtDlpArgs.quickProbeArgs(SourceUrl.parse(u)!!, auth)
+        val expected = listOf("--extractor-args", "youtube:player_client=visionos", "-J", "--no-playlist")
+        for (u in listOf(url.value, "https://youtu.be/abc?si=x", "https://m.youtube.com/watch?v=abc", "https://YouTube.com/shorts/abc")) {
+            assertEquals(expected + u, quick(u))
+        }
+        for (u in listOf("https://vimeo.com/1", "https://youtube.com.example.org/watch?v=abc", "https://music.youtube.com/watch?v=abc")) {
+            assertEquals(null, quick(u))
+        }
+        assertEquals(null, quick(url.value, AuthContext.CookieFile("/c.txt")))
+    }
 }

@@ -96,4 +96,29 @@ class FormatMenuTest {
     @Test fun `empty section is hidden`() {
         assertEquals(listOf(MediaKind.VIDEO), FormatMenu.build(info(listOf(v(720)), audio = emptyList()), Settings()).kinds())
     }
+
+    @Test fun `formats found later go to the end and move nothing`() {
+        val early = info(listOf(v(1080), v(480)), listOf(AudioPreset.M4A_AAC))
+        val before = FormatMenu.build(early, Settings())
+        val after = FormatMenu.build(info(listOf(v(1080), v(720), v(480), v(240))), Settings(), shown = early)
+        assertEquals(before.sections.map { s -> s.rows.map { it.choice } }, after.sections.map { s -> s.rows.map { it.choice } })
+        val others = AudioPreset.entries.filter { it != AudioPreset.M4A_AAC }.map { FormatChoice.Audio(it) }
+        assertEquals(listOf(FormatChoice.Video(720, 30, false)) + others, after.late.map { it.choice })
+        assertEquals(emptyList<FormatMenu.Row>(), before.late)
+    }
+
+    @Test fun `the star moves to the last choice when that is found later`() {
+        val early = info(listOf(v(1080), v(480)))
+        val last = Settings(lastVideo = FormatChoice.Video(720, 30, false))
+        assertEquals(FormatChoice.Video(480, 30, false), FormatMenu.build(early, last).highlighted(MediaKind.VIDEO))
+        val after = FormatMenu.build(info(listOf(v(1080), v(720), v(480))), last, shown = early)
+        assertNull(after.highlighted(MediaKind.VIDEO))
+        assertEquals(FormatChoice.Video(720, 30, false), after.late.single { it.highlighted }.choice)
+    }
+
+    @Test fun `sizes come from the full list, a row it lacks stays`() {
+        val early = info(listOf(v(1080), v(480)))
+        val menu = FormatMenu.build(info(listOf(VideoOption(1080, 30, false, 7))), Settings(), shown = early)
+        assertEquals(listOf(7L, 480_000L), menu.sections.first().rows.map { it.estimatedBytes })
+    }
 }

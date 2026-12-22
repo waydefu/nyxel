@@ -48,9 +48,18 @@ class YtDlpEngine internal constructor(
         runner.warmUp()
     }
 
-    override suspend fun probe(url: SourceUrl, auth: AuthContext): Outcome<MediaInfo> = try {
+    override suspend fun probe(url: SourceUrl, auth: AuthContext): Outcome<MediaInfo> =
+        read(url, auth, YtDlpArgs.probeArgs(url, auth))
+
+    override suspend fun probeQuick(url: SourceUrl, auth: AuthContext): Outcome<MediaInfo>? =
+        YtDlpArgs.quickProbeArgs(url, auth)
+            ?.let { read(url, auth, it) }
+            ?.takeIf { it !is Outcome.Ok || it.value.hasFormats() }
+
+    /** Also keeps the JSON, so that the download can start from it; if its links fail, [download] reads the site again. */
+    private suspend fun read(url: SourceUrl, auth: AuthContext, args: List<String>): Outcome<MediaInfo> = try {
         val r = runCancellable("nyxel-probe-") { pid ->
-            runner.run(YtDlpArgs.probeArgs(url, auth), processId = pid, needsFfmpeg = false, onLine = null)
+            runner.run(args, processId = pid, needsFfmpeg = false, onLine = null)
         }
         if (r.exitCode != 0) {
             Outcome.Err(YtDlpErrorMapper.map(r.exitCode, r.err))

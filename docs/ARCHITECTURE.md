@@ -78,6 +78,8 @@ sealed interface Outcome<out T> {
 // ── 下載引擎：全專案唯一會碰到 yt-dlp 的介面 ────────────────────
 interface MediaEngine {
     suspend fun probe(url: SourceUrl, auth: AuthContext = AuthContext.None): Outcome<MediaInfo>
+    /** 較快但可能少幾個格式的 probe，與它同時跑；這個網站沒有較快的讀法時回 null。 */
+    suspend fun probeQuick(url: SourceUrl, auth: AuthContext = AuthContext.None): Outcome<MediaInfo>? = null
     /** 冷 Flow；取消收集＝中止程序並保留暫存檔，再呼叫一次即續傳。最後一個事件必為 Finished 或 Failed。 */
     fun download(request: DownloadRequest, workDir: File): Flow<EngineEvent>
     suspend fun version(): String
@@ -202,11 +204,17 @@ sequenceDiagram
   participant L as :feature-library
   U->>S: 分享網址（ACTION_SEND）
   S->>S: SourceUrl.parse；不合法就顯示原因並結束
-  S->>E: probe(url)
-  Note over S: 這 2–5 秒顯示灰色佔位框
-  E-->>S: MediaInfo
+  par 同時讀兩次
+    S->>E: probeQuick(url)（只有 YouTube）
+  and
+    S->>E: probe(url)
+  end
+  Note over S: 顯示灰色佔位框
+  E-->>S: 較快的 MediaInfo（約 3 秒）
   S->>S: FormatMenu.build(info, settings)（標亮上次選擇）
-  U->>S: 點一列
+  E-->>S: 完整的 MediaInfo
+  S->>S: FormatMenu.build(全部, settings, shown = 較快的)：多出來的放在最下面
+  U->>S: 點一列（可以在補齊之前；還在讀的就停掉）
   S->>D: findCompleted(mediaId)；有就問「再下載一份／取消」
   S->>C: enqueue(request, snapshot)
   C->>D: insert(Queued)

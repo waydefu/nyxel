@@ -12,7 +12,7 @@ General-purpose audio/video downloader for Android, built on [yt-dlp](https://gi
 
 ## 功能
 
-- 分享即下載：從其他 app 分享連結，或在主畫面貼上網址，跳出格式選單
+- 分享即下載：從其他 app 分享連結，或在主畫面貼上網址，跳出格式選單；YouTube 先列出大部分畫質，其餘隨後補上
 - 影片畫質、音樂音質可調，列出每個選項的檔案大小
 - 背景下載，失敗後可以重試
 - 下載元件 yt-dlp 每週自動更新，也可以手動更新
