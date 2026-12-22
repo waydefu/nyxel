@@ -419,7 +419,7 @@ private fun Ring(state: DownloadState) {
 
 @Composable
 private fun DeleteDialog(title: String, showFileOption: Boolean, onConfirm: (Boolean) -> Unit, onDismiss: () -> Unit) {
-    var alsoFile by remember { mutableStateOf(false) }
+    var alsoFile by remember { mutableStateOf(true) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.delete_title)) },

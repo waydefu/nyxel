@@ -4,17 +4,21 @@ General-purpose audio/video downloader for Android, built on [yt-dlp](https://gi
 
 適用 Android 13 以上的通用影音下載器。在任何 app 按「分享」→ 選夜影 → 選畫質或音質 → 下載。
 
-> **狀態：規劃中。** 尚無可安裝的版本。規格見 [docs/SPEC.md](docs/SPEC.md)。
+> **狀態：預先發行。** 可以安裝使用，但還有實機項目沒驗完（見 [docs/DEVICE_CHECKLIST.md](docs/DEVICE_CHECKLIST.md)）。規格見 [docs/SPEC.md](docs/SPEC.md)。
 
-## 功能（規劃）
+## 安裝
 
-- 分享即下載：從其他 app 分享連結，跳出格式選單
-- 影片畫質、音樂音質可調，列出每個選項的實際檔案大小
-- 播放清單整批下載、字幕、多音軌、音樂標籤與封面
-- 暫停／續傳、僅 Wi-Fi 下載
-- 內建瀏覽器，可登入帳號
-- 內建播放器
+到 [Releases](https://github.com/waydefu/nyxel/releases) 下載最新的 `nyxel-v<版本>.apk`（64 位元 ARM 手機），在手機上開啟安裝。已經裝過正式簽章版的可以直接覆蓋更新，下載紀錄會保留。
+
+## 功能
+
+- 分享即下載：從其他 app 分享連結，或在主畫面貼上網址，跳出格式選單
+- 影片畫質、音樂音質可調，列出每個選項的檔案大小
+- 背景下載，失敗後可以重試
+- 下載元件 yt-dlp 每週自動更新，也可以手動更新
 - 無廣告、無背景追蹤、無遙測
+
+規劃中，還沒做：播放清單整批下載、字幕、多音軌、音樂標籤與封面、暫停、僅 Wi-Fi 下載、內建瀏覽器與登入、內建播放器。
 
 ## 使用須知
 
