@@ -2,6 +2,7 @@ package io.github.waydefu.nyxel
 
 import android.Manifest
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -49,9 +50,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.waydefu.nyxel.feature.library.LibraryScreen
 import io.github.waydefu.nyxel.feature.library.LibraryViewModel
+import io.github.waydefu.nyxel.feature.library.pastedLink
 import io.github.waydefu.nyxel.feature.settings.EngineViewModel
 import io.github.waydefu.nyxel.feature.settings.LogExportViewModel
 import io.github.waydefu.nyxel.feature.settings.SettingsScreen
+import io.github.waydefu.nyxel.feature.share.ShareActivity
 import io.github.waydefu.nyxel.ui.BilingualText
 import io.github.waydefu.nyxel.ui.NyxelColors
 import io.github.waydefu.nyxel.ui.NyxelTheme
@@ -90,7 +93,7 @@ class MainActivity : ComponentActivity() {
                             TopBar(onSettings = { screen = Screen.SETTINGS })
                             val library by libraryVm.state.collectAsStateWithLifecycle()
                             LibraryScreen(
-                                library, libraryVm::onEvent, onOpen = ::open, onShare = ::share,
+                                library, libraryVm::onEvent, onOpen = ::open, onShare = ::share, onPaste = ::paste,
                                 modifier = Modifier.weight(1f), thumbnail = libraryVm::thumbnail,
                             )
                         }
@@ -125,6 +128,21 @@ class MainActivity : ComponentActivity() {
     private fun share(contentUri: String, mimeHint: String?) {
         runCatching { send(contentUri.toUri(), mimeHint ?: "*/*", R.string.share_media_title) }
             .onFailure { app.log.error("MainActivity", "media share failed", it) }
+    }
+
+    /**
+     * Opens the format menu for the link in the clipboard, as if it had been shared; false when there is none. Runs only
+     * when the user taps the button (Android tells them that the app read it), and what it reads is never logged.
+     */
+    private fun paste(): Boolean {
+        val clip = getSystemService(ClipboardManager::class.java).primaryClip ?: return false
+        val link = pastedLink((0 until clip.itemCount).map { i -> clip.getItemAt(i).run { text ?: uri?.toString() } }) ?: return false
+        startActivity(
+            Intent(this, ShareActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, link.value)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), // a double tap must not open two menus
+        )
+        return true
     }
 
     /** SPEC §8: the user chooses where the log goes; the zip is readable only through this one-time grant. */

@@ -307,7 +307,7 @@ data class Failure(val kind: FailureKind, val detail: String?, val retryable: Bo
 | 2 | 字幕、多音軌 | `:engine-ytdlp`（`YtDlpArgs`、`YtDlpInfoParser`）、`:feature-share`（選單下半部） | `:core` 欄位已預留，不用動 |
 | 2 | 音樂標籤＋封面 | `:engine-ytdlp/YtDlpArgs.kt` | 無 |
 | 2 | 播放清單整批 | `:engine-ytdlp/YtDlpInfoParser.kt`、`:feature-share`（整批畫面）、`DownloadController.enqueueAll`（新增方法） | `:core` 加一個方法 |
-| 2 | 剪貼簿帶入 | `:feature-library`（貼上按鈕，開啟分享流程） | 無 |
+| 2（貼上按鈕提前於 2026-12-22 完成） | 剪貼簿帶入 | `:feature-library`（貼上按鈕、`pastedLink`）；`:app/MainActivity.kt` 在按下時讀剪貼簿並開啟 `ShareActivity`，因為功能模組不能互相依賴 | 無 |
 | 2 | 自訂資料夾 | `:data`（`MediaLibrary` 的 SAF 路徑）、`:feature-settings` | 無 |
 | 2 | 暫停／續傳、同時下載數、僅 Wi-Fi | `:download`（`pickNext`、限制條件）、`:feature-settings`、`:feature-library`（按鈕） | 無 |
 | 3 | 瀏覽器＋登入 | 新模組 `:feature-browser`（實作 `AuthProvider`，cookie 存私有且不備份的目錄）；`:engine-ytdlp/YtDlpArgs.kt` 加 `--cookies` | `:app/AppGraph.kt` 換一行 |

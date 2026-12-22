@@ -68,30 +68,37 @@ import io.github.waydefu.nyxel.ui.BilingualText
 import io.github.waydefu.nyxel.ui.Gauge3d
 import io.github.waydefu.nyxel.ui.MinTouch
 import io.github.waydefu.nyxel.ui.NyxelColors
+import io.github.waydefu.nyxel.ui.PrimaryButton
 import io.github.waydefu.nyxel.ui.ProgressRing
 import io.github.waydefu.nyxel.ui.R as UiR
+import io.github.waydefu.nyxel.ui.SecondaryButton
 import io.github.waydefu.nyxel.ui.Thumbnail
 import io.github.waydefu.nyxel.ui.messageRes
 
 /** Below this height (a phone on its side) the panel moves next to the list, which would otherwise get two rows. */
 private val ShortScreen = 480.dp
 
-/** Stateless (docs/ARCHITECTURE.md §6). Transparent: the caller draws the backdrop. */
+/**
+ * Stateless (docs/ARCHITECTURE.md §6). Transparent: the caller draws the backdrop. [onPaste] opens the format menu for the
+ * link in the clipboard and returns false when there is none; it is called only when the button is tapped.
+ */
 @Composable
 fun LibraryScreen(
     state: LibraryUiState,
     onEvent: (LibraryEvent) -> Unit,
     onOpen: (contentUri: String, mimeHint: String?) -> Unit,
     onShare: (contentUri: String, mimeHint: String?) -> Unit,
+    onPaste: () -> Boolean,
     modifier: Modifier = Modifier,
     thumbnail: suspend (DownloadRecord) -> ByteArray? = { null },
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var pendingDelete by remember { mutableStateOf<DownloadRecord?>(null) }
+    var nothingToPaste by rememberSaveable { mutableStateOf(false) }
     val list: @Composable (Modifier) -> Unit = {
         ItemList(
-            tab, if (tab == 0) state.downloading else state.completed, onEvent, onOpen, onShare, thumbnail,
-            { r -> pendingDelete = r }, it,
+            tab, if (tab == 0) state.downloading else state.completed, onEvent, onOpen, onShare, { nothingToPaste = !onPaste() },
+            thumbnail, { r -> pendingDelete = r }, it,
         )
     }
 
@@ -128,18 +135,20 @@ fun LibraryScreen(
         )
     }
     if (state.deleteError != null) {
-        AlertDialog(
-            onDismissRequest = { onEvent(LibraryEvent.DismissError) },
-            confirmButton = {
-                TextButton({ onEvent(LibraryEvent.DismissError) }, Modifier.heightIn(min = MinTouch)) {
-                    Text(stringResource(R.string.dismiss))
-                }
-            },
-            title = { Text(stringResource(R.string.delete_error)) },
-            text = { Text(stringResource(state.deleteError.messageRes())) },
-        )
+        Notice(stringResource(R.string.delete_error), stringResource(state.deleteError.messageRes())) { onEvent(LibraryEvent.DismissError) }
+    }
+    if (nothingToPaste) {
+        Notice(stringResource(R.string.paste_none), stringResource(R.string.paste_none_hint)) { nothingToPaste = false }
     }
 }
+
+@Composable
+private fun Notice(title: String, text: String, onDismiss: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    confirmButton = { TextButton(onDismiss, Modifier.heightIn(min = MinTouch)) { Text(stringResource(R.string.dismiss)) } },
+    title = { Text(title) },
+    text = { Text(text) },
+)
 
 /** SPEC §9: total speed as the big number, how many are running and waiting, and the 3D gauge for all of them together. */
 @Composable
@@ -220,6 +229,7 @@ private fun ItemList(
     onEvent: (LibraryEvent) -> Unit,
     onOpen: (String, String?) -> Unit,
     onShare: (String, String?) -> Unit,
+    onPaste: () -> Unit,
     thumbnail: suspend (DownloadRecord) -> ByteArray?,
     onDelete: (DownloadRecord) -> Unit,
     modifier: Modifier,
@@ -229,18 +239,29 @@ private fun ItemList(
             stringResource(if (tab == 0) R.string.empty_downloading else R.string.empty_completed),
             stringResource(if (tab == 0) R.string.empty_downloading_hint else R.string.empty_completed_hint),
             modifier,
-        )
+        ) { if (tab == 0) PrimaryButton(stringResource(R.string.paste), onPaste) }
         return
     }
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(records, key = { it.id.value }) { rec ->
-            ItemRow(rec, onEvent, onOpen, onShare, thumbnail, onDelete = { onDelete(rec) }, Modifier.animateItem())
+    Box(modifier.fillMaxSize()) {
+        // The room at the end lets the last item scroll clear of the paste button.
+        val end = if (tab == 0) 88.dp else 16.dp
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = end), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(records, key = { it.id.value }) { rec ->
+                ItemRow(rec, onEvent, onOpen, onShare, thumbnail, onDelete = { onDelete(rec) }, Modifier.animateItem())
+            }
+        }
+        // Over the list, not above it: it takes no height from the items, whatever the font size.
+        if (tab == 0) {
+            SecondaryButton(
+                stringResource(R.string.paste), onPaste,
+                Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp).background(NyxelColors.PanelRaised, CircleShape),
+            )
         }
     }
 }
 
 @Composable
-private fun Empty(title: String, hint: String, modifier: Modifier) {
+private fun Empty(title: String, hint: String, modifier: Modifier, action: @Composable () -> Unit) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
@@ -249,6 +270,7 @@ private fun Empty(title: String, hint: String, modifier: Modifier) {
         Icon(painterResource(UiR.drawable.nyxel_mark), contentDescription = null, Modifier.size(72.dp), tint = NyxelColors.PanelBorder)
         Text(title, style = MaterialTheme.typography.titleMedium, color = NyxelColors.Text)
         Text(hint, style = MaterialTheme.typography.bodyMedium, color = NyxelColors.TextMuted, textAlign = TextAlign.Center)
+        action()
     }
 }
 

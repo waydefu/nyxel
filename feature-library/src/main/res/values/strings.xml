@@ -35,7 +35,10 @@
     <string name="delete_error">無法刪除檔案，項目已保留。</string>
     <string name="dismiss">知道了</string>
     <string name="empty_downloading">目前沒有下載</string>
-    <string name="empty_downloading_hint">在影片 App 或瀏覽器按「分享」，選「夜影 Nyxel」，再挑格式就會開始。</string>
+    <string name="empty_downloading_hint">在影片 App 或瀏覽器按「分享」，選「夜影 Nyxel」，再挑格式就會開始。也可以先複製網址，再按下面的按鈕。</string>
+    <string name="paste">貼上網址</string>
+    <string name="paste_none">剪貼簿裡沒有網址</string>
+    <string name="paste_none_hint">先在影片 App 或瀏覽器複製影片的網址，再回來按一次「貼上網址」。</string>
     <string name="empty_completed">還沒有完成的下載</string>
     <string name="empty_completed_hint">完成的影片會存到相簿的 Movies/Nyxel，音樂存到 Music/Nyxel，也會列在這裡。</string>
 </resources>

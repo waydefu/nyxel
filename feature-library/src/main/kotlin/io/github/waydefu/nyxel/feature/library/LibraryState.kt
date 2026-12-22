@@ -5,6 +5,7 @@ import io.github.waydefu.nyxel.core.DownloadState
 import io.github.waydefu.nyxel.core.DownloadId
 import io.github.waydefu.nyxel.core.FailureKind
 import io.github.waydefu.nyxel.core.MediaKind
+import io.github.waydefu.nyxel.core.SourceUrl
 import io.github.waydefu.nyxel.core.Stage
 import io.github.waydefu.nyxel.ui.RingStage
 
@@ -80,6 +81,9 @@ fun itemActions(state: DownloadState): List<ItemAction> = when (state) {
     is DownloadState.Failed -> listOf(ItemAction.DELETE)
     else -> emptyList()
 }
+
+/** The first link among the clipboard's entries, or null. */
+fun pastedLink(entries: List<CharSequence?>): SourceUrl? = SourceUrl.parse(entries.filterNotNull().joinToString("\n"))
 
 fun DownloadRecord.mimeHint(): String = if (kind == MediaKind.AUDIO) "audio/*" else "video/*"
 

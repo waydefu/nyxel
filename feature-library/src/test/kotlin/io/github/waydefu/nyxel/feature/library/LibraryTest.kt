@@ -164,6 +164,15 @@ class LibraryTest {
         }
     }
 
+    @Test fun pastedLinkIsTheFirstOne() {
+        assertEquals("https://youtu.be/a", pastedLink(listOf("https://youtu.be/a"))?.value)
+        assertEquals("https://youtu.be/a", pastedLink(listOf(null, "看這個 https://youtu.be/a 很好笑", "https://youtu.be/b"))?.value)
+        // Entries stay apart: the end of one does not become part of the next one's link.
+        assertEquals("https://youtu.be/a", pastedLink(listOf("https://youtu.be/a", "b"))?.value)
+        assertNull(pastedLink(listOf("沒有網址", "content://media/1", null)))
+        assertNull(pastedLink(emptyList()))
+    }
+
     @Test fun transferTextLeavesOutTheUnknown() {
         assertEquals("50 B / 100 B · 1.5 KB/s", transferText(prog(1536)))
         assertEquals("50 B / 100 B", transferText(prog(null)))
