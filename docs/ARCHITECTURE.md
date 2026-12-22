@@ -348,7 +348,7 @@ data class Failure(val kind: FailureKind, val detail: String?, val retryable: Bo
 | 情況 | 流程 |
 |---|---|
 | 執行期的 yt-dlp（每週背景＋手動） | `MediaEngine.update()` 只安裝本倉庫 `yt-dlp` 發布頁上的版本，不連 yt-dlp 官方：讀 `latest.json`（版本＋SHA-256）→ 版本不同才下載 → 核對 SHA-256 → 換上去跑 `--version`，跑不起來就換回舊檔並回報 `ENGINE_BROKEN`。結果與新舊版本寫進紀錄 |
-| 放新版給 App（維護者） | GitHub → Actions →「yt-dlp for the app」→ Run workflow，版本留空就是最新版。流程從官方下載、核對官方的 SHA2-256SUMS、試跑，再放上發布頁。要退版就填舊版本再跑一次。沒有人按，App 就停在目前的版本；YouTube 改版後要記得來按 |
+| 放新版給 App（維護者） | GitHub → Actions →「yt-dlp for the app」→ Run workflow，版本留空就是最新版。流程從官方下載、核對官方的 SHA2-256SUMS、試跑，再放上發布頁。要退版就填舊版本再跑一次。沒有人按，App 就停在目前的版本；YouTube 改版後要記得來按。先確認新版還有 `visionos` 用戶端（`--extractor-args "youtube:player_client=visionos"` 沒有出現 `Skipping unsupported client`），否則分享時的快速清單會變成多做一次完整讀取 |
 | 升級 `youtubedl-android` 函式庫 | Dependabot PR → `scripts/record-fixtures.sh` 重錄樣本 → 解析與參數測試 → 實機清單的「引擎」段 → 合併 |
 | 網站改版或 HTTP 403 造成下載失敗 | App 自動更新 yt-dlp 並重試一次（探測與下載都會）。還不行就依序看：`YtDlpErrorMapper`（訊息有沒有被歸成 `UNKNOWN`）→ `YtDlpInfoParser`（欄位）→ `YtDlpArgs`（格式選擇）。三個檔都在 `:engine-ytdlp`，修正附上新的樣本檔當測試 |
 

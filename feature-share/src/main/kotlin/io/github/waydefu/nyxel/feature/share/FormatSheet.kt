@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -120,7 +123,7 @@ private fun Tiles(rows: List<FormatMenu.Row>, columns: Int, onPick: (FormatMenu.
     }
 }
 
-/** Takes one row of tiles from the start: the sheet stands on the bottom edge, so growing would move every tile above. */
+/** Always one row of tiles high: the sheet stands on the bottom edge, so growing would move every tile above. */
 @Composable
 private fun LateFormats(rows: List<FormatMenu.Row>, reading: Boolean, onPick: (FormatMenu.Row) -> Unit) {
     BilingualText(
@@ -128,7 +131,11 @@ private fun LateFormats(rows: List<FormatMenu.Row>, reading: Boolean, onPick: (F
         stringResource(R.string.share_section_late_en),
         Modifier.padding(top = 8.dp).semantics { heading() },
     )
-    if (rows.isNotEmpty()) {
+    if (rows.size > 3) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            rows.forEach { Tile(it, Modifier.width(112.dp), onPick) }
+        }
+    } else if (rows.isNotEmpty()) {
         Tiles(rows, columns = 3, onPick)
     } else {
         Box(Modifier.fillMaxWidth().heightIn(min = 72.dp), contentAlignment = Alignment.CenterStart) {

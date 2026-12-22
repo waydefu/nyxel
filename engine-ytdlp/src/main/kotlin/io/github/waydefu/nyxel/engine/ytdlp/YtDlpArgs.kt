@@ -24,6 +24,9 @@ internal object YtDlpArgs {
     fun probeArgs(url: SourceUrl, auth: AuthContext): List<String> =
         listOf("-J", "--no-playlist") + cookies(auth) + url.value
 
+    /** The first version that [quickProbeArgs] was tried with; the one bundled in youtubedl-android 0.18.1 lacks that client. */
+    const val QUICK_PROBE_MIN_VERSION = "2026.12.12"
+
     private val YOUTUBE_HOSTS = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be")
 
     /**

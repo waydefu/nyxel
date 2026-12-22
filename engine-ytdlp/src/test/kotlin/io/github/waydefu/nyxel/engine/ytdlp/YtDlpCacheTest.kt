@@ -46,4 +46,18 @@ class YtDlpCacheTest {
         assertTrue(p5.exists())
         assertTrue(nestedDir.isDirectory)
     }
+
+    @Test fun prunesOnlyOldLeftoverScripts(@TempDir dir: File) {
+        val minute = 60_000L
+        val now = 1_000 * minute
+        fun file(name: String, age: Long) = File(dir, name).apply { writeText("x"); setLastModified(now - age * minute) }
+        val leftover = file("tmpza9jkbk9.js", 11)
+        val inUse = file("tmp_b3kq0x1.js", 1)
+        val others = listOf(file("tmpza9jkbk9.json", 11), file("notes.js", 11), File(dir, "tmpdir.js").apply { mkdirs(); setLastModified(0) })
+
+        YtDlpPlayerCache.pruneScripts(dir, now)
+
+        assertFalse(leftover.exists())
+        assertTrue(inUse.exists() && others.all { it.exists() })
+    }
 }

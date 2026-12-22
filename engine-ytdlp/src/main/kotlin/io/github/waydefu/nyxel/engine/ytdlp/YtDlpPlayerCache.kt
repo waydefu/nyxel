@@ -15,6 +15,8 @@ internal object YtDlpPlayerCache {
     const val DEFAULT_MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
     private const val CHALLENGE_SOLVER_DIR = "challenge-solver"
     private const val PLUGIN_REL_PATH = "nyxel_ejs_cache/yt_dlp_plugins/extractor/nyxel_ejs_cache.py"
+    private const val SCRIPT_MAX_AGE_MS = 10L * 60 * 1000
+    private val SCRIPT_NAME = Regex("""tmp\w+\.js""") // Python's NamedTemporaryFile(suffix=".js")
     private val pluginLock = Any()
 
     private val PLUGIN_SOURCE = """
@@ -44,6 +46,18 @@ internal object YtDlpPlayerCache {
             }
             true
         }.getOrDefault(false)
+    }
+
+    /**
+     * Removes the ~5 MB scripts that yt-dlp writes for QuickJS and leaves behind when it is killed halfway, which happens
+     * whenever the user picks a format before the full list is there. [maxAgeMs] spares those of a run in progress.
+     */
+    fun pruneScripts(tmpDir: File, now: Long = System.currentTimeMillis(), maxAgeMs: Long = SCRIPT_MAX_AGE_MS) {
+        runCatching {
+            tmpDir.listFiles().orEmpty()
+                .filter { it.isFile && SCRIPT_NAME.matches(it.name) && now - it.lastModified() > maxAgeMs }
+                .forEach { it.delete() }
+        }
     }
 
     /** Removes expired or excess preprocessed player JSON files under `<cacheDir>/challenge-solver`. */
