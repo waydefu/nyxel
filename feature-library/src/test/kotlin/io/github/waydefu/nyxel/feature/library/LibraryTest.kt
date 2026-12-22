@@ -34,6 +34,7 @@ private class Ctl : DownloadController {
     override suspend fun enqueue(request: DownloadRequest, media: MediaSnapshot): DownloadId = error("unused")
     override suspend fun retry(id: DownloadId) { calls += "retry ${id.value}" }
     override suspend fun cancel(id: DownloadId) { calls += "cancel ${id.value}" }
+    override suspend fun remove(id: DownloadId) { calls += "remove ${id.value}" }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -88,7 +89,7 @@ class LibraryTest {
         val v = vm(store)
         v.onEvent(LibraryEvent.Delete(DownloadId("a"), alsoFile = true))
         assertEquals(listOf(saved), lib.deleted)
-        assertTrue(store.all.isEmpty())
+        assertEquals(listOf("remove a"), ctl.calls)
     }
 
     @Test fun deleteWithFileErrKeepsRecordAndShowsError() = runTest {
@@ -96,7 +97,7 @@ class LibraryTest {
         val store = InMemoryDownloadStore(listOf(rec("a", DownloadState.Completed(saved))))
         val v = vm(store)
         v.onEvent(LibraryEvent.Delete(DownloadId("a"), alsoFile = true))
-        assertEquals(1, store.all.size)
+        assertTrue(ctl.calls.isEmpty())
         assertEquals(FailureKind.STORAGE_DENIED, v.state.value.deleteError)
         v.onEvent(LibraryEvent.DismissError)
         assertNull(v.state.value.deleteError)
@@ -106,7 +107,7 @@ class LibraryTest {
         val store = InMemoryDownloadStore(listOf(rec("a", DownloadState.Completed(saved))))
         vm(store).onEvent(LibraryEvent.Delete(DownloadId("a"), alsoFile = false))
         assertTrue(lib.deleted.isEmpty())
-        assertTrue(store.all.isEmpty())
+        assertEquals(listOf("remove a"), ctl.calls)
     }
 
     @Test fun speedFormatting() {

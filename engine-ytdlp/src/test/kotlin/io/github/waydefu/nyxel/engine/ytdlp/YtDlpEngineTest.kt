@@ -4,6 +4,7 @@ import io.github.waydefu.nyxel.core.AudioPreset
 import io.github.waydefu.nyxel.core.AuthContext
 import io.github.waydefu.nyxel.core.DownloadRequest
 import io.github.waydefu.nyxel.core.EngineEvent
+import io.github.waydefu.nyxel.core.FailureKind
 import io.github.waydefu.nyxel.core.FormatChoice
 import io.github.waydefu.nyxel.core.Outcome
 import io.github.waydefu.nyxel.core.SourceUrl
@@ -148,7 +149,7 @@ class YtDlpEngineTest {
         assertTrue("--abort-on-unavailable-fragments" in runner.calls[0].args)
         assertTrue("--load-info-json" in runner.calls[0].args)
         assertFalse("--load-info-json" in runner.calls[1].args)
-        assertFalse("--abort-on-unavailable-fragments" in runner.calls[1].args)
+        assertTrue("--abort-on-unavailable-fragments" in runner.calls[1].args)
         assertTrue(url.value in runner.calls[1].args)
         assertNull(cache.get(url, AuthContext.None))
         assertFalse(stalePart.exists())
@@ -242,6 +243,23 @@ class YtDlpEngineTest {
         assertNull(cache.get(url, AuthContext.None))
         assertFalse(truncated.exists())
         assertEquals(listOf(complete), (events.last() as EngineEvent.Finished).files)
+    }
+
+    /** Without a cached probe there is no fallback, so a truncated file must fail, and be gone when the user retries. */
+    @Test fun truncatedLiveDownloadFails(@TempDir dir: File) = runTest {
+        val workDir = File(dir, "work").apply { mkdirs() }
+        val truncated = File(workDir, "clip.mp4")
+        val runner = FakeRunner { _, _ ->
+            truncated.writeText("short")
+            RunResult(0, "[download] fragment not found; Skipping fragment 6 ...\n${truncated.absolutePath}\n", "")
+        }
+        val d = StandardTestDispatcher(testScheduler)
+        val engine = YtDlpEngine(runner, ProbeInfoCache(File(dir, "cache")), ioDispatcher = d, parseDispatcher = d)
+
+        val end = engine.download(DownloadRequest(url, FormatChoice.Video(720, 30, false)), workDir).toList().last()
+        assertEquals(FailureKind.NETWORK, (end as EngineEvent.Failed).failure.kind)
+        assertTrue(end.failure.retryable)
+        assertFalse(truncated.exists())
     }
 
     @Test fun downloadCancellationDoesNotFallback(@TempDir dir: File) = runTest {

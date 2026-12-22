@@ -6,6 +6,7 @@ import io.github.waydefu.nyxel.core.DownloadRequest
 import io.github.waydefu.nyxel.core.FormatChoice
 import io.github.waydefu.nyxel.core.SourceUrl
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.File
@@ -27,7 +28,8 @@ class YtDlpArgsTest {
     @Test fun downloadWithInfoJsonReplacesUrl() {
         val info = File("/tmp/cache/abc.json")
         val a = YtDlpArgs.buildArgs(DownloadRequest(url, FormatChoice.Audio(AudioPreset.BEST_OPUS)), dir, info)
-        assertEquals(listOf("--abort-on-unavailable-fragments", "--load-info-json", info.absolutePath), a.takeLast(3))
+        assertEquals(listOf("--load-info-json", info.absolutePath), a.takeLast(2))
+        assertTrue("--abort-on-unavailable-fragments" in a)
         assertTrue(url.value !in a)
     }
 
@@ -36,8 +38,12 @@ class YtDlpArgsTest {
         assertEquals(url.value, a.last())
         assertEquals("/tmp/work", a.after("-P"))
         assertEquals("%(id)s.%(ext)s", a.after("-o"))
-        assertEquals("after_move:filepath", a.after("--print"))
+        val prints = a.indices.filter { a[it] == "--print" }.map { a[it + 1] }
+        assertTrue(prints[0].startsWith("before_dl:[nyxel-plan] "))
+        assertEquals("after_move:filepath", prints[1])
         assertTrue(a.after("--progress-template").startsWith("download:[nyxel] "))
+        assertTrue("--abort-on-unavailable-fragments" in a) // without it yt-dlp saves a video with holes and exits 0
+        assertFalse("--concurrent-fragments" in a || "-N" in a) // see YtDlpArgs: resuming would lose a fragment
         assertTrue("--newline" in a && "--no-playlist" in a && "--no-mtime" in a)
     }
 

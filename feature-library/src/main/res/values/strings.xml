@@ -9,6 +9,7 @@
     <string name="stage_merging">合併中</string>
     <string name="stage_converting">轉檔中</string>
     <string name="stage_embedding">嵌入中</string>
+    <string name="stage_updating_engine">更新引擎中</string>
     <string name="stage_waiting">等待中</string>
     <string name="stage_queued">排隊中</string>
     <string name="stage_paused">已暫停</string>

@@ -25,6 +25,7 @@ class YtDlpErrorMapperTest {
             UNAVAILABLE to "ERROR: [youtube] x: Video unavailable",
             ENGINE_OUTDATED to "ERROR: [youtube] x: Unable to extract initial data; please report this issue",
             NETWORK to "ERROR: Unable to download video data: <urlopen error timed out>",
+            SITE_FAILED to "ERROR: unable to download video data: HTTP Error 403: Forbidden",
             UNKNOWN to "ERROR: something nobody has seen",
         )
         samples.forEach { (k, s) -> assertEquals(k, kind(s), s) }
@@ -43,12 +44,14 @@ class YtDlpErrorMapperTest {
         assertEquals(STORAGE_FULL, kind("ERROR: ffmpeg: No space left on device"))
         assertEquals(POSTPROCESS_FAILED, kind("ERROR: ffmpeg exited with code 1"))
         assertEquals(NETWORK, kind("ERROR: Unable to download webpage: HTTP Error 503"))
+        // stderr of yt-dlp 2026.12.12 when one fragment of a stream is missing: the video itself still exists.
+        assertEquals(NETWORK, kind("ERROR: [download] Got error: HTTP Error 404: File not found\nERROR: fragment 6 not found, unable to continue"))
     }
 
     @Test fun caseInsensitive() = assertEquals(UNAVAILABLE, kind("error: VIDEO UNAVAILABLE"))
 
     @Test fun retryable() {
-        for (k in listOf("timed out" to true, "HTTP Error 429" to true, "Requested format is not available" to true, "xyz" to true,
+        for (k in listOf("timed out" to true, "HTTP Error 403" to true, "HTTP Error 429" to true, "Requested format is not available" to true, "xyz" to true,
             "Private video" to false, "Video unavailable" to false, "DRM protected" to false)) {
             assertEquals(k.second, YtDlpErrorMapper.map(1, k.first).retryable, k.first)
         }

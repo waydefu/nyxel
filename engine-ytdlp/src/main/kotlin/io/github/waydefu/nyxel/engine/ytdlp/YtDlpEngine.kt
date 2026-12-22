@@ -70,13 +70,15 @@ class YtDlpEngine internal constructor(
     override fun download(request: DownloadRequest, workDir: File): Flow<EngineEvent> = channelFlow {
         withContext(ioDispatcher) { workDir.mkdirs() }
         val cachedInfo = withContext(ioDispatcher) { infoCache.get(request.url, request.auth) }
-        val onProgress: (String) -> Unit = { line ->
-            // Progress is lossy: drop it rather than block the reader thread (and yt-dlp) on a slow collector.
-            YtDlpProgress.parse(line)?.let { trySend(it) }
+        // Progress is lossy: drop it rather than block the reader thread (and yt-dlp) on a slow collector.
+        // One tracker per attempt: a fallback starts over from zero.
+        fun onProgress(): (String) -> Unit {
+            val tracker = YtDlpProgressTracker()
+            return { line -> tracker.parse(line)?.let { trySend(it) } }
         }
         if (cachedInfo != null) {
             val existingNames = withContext(ioDispatcher) { workDir.list()?.toSet().orEmpty() }
-            val cachedAttempt = runDownloadAttempt(request, workDir, cachedInfo, onProgress)
+            val cachedAttempt = runDownloadAttempt(request, workDir, cachedInfo, onProgress())
             if (cachedAttempt.event is EngineEvent.Finished) {
                 send(cachedAttempt.event)
                 return@channelFlow
@@ -94,7 +96,7 @@ class YtDlpEngine internal constructor(
                     .forEach { it.deleteRecursively() }
             }
         }
-        send(runDownloadAttempt(request, workDir, infoJson = null, onProgress = onProgress).event)
+        send(runDownloadAttempt(request, workDir, infoJson = null, onProgress = onProgress()).event)
     }
 
     override suspend fun version(): Outcome<String> = guard { runner.version() }
@@ -135,13 +137,13 @@ class YtDlpEngine internal constructor(
             val retried = infoJson != null && UPSTREAM_URL_RETRY_MARKER in result.err
             return DownloadAttempt(EngineEvent.Failed(YtDlpErrorMapper.map(result.exitCode, result.err)), retried)
         }
-        // Defence in depth alongside --abort-on-unavailable-fragments: never publish a truncated cached download.
-        if (infoJson != null && (SKIPPED_FRAGMENT_MARKER in result.out || SKIPPED_FRAGMENT_MARKER in result.err)) {
-            return DownloadAttempt(
-                EngineEvent.Failed(Failure(FailureKind.FORMAT_GONE, "cached download skipped fragments", retryable = true)),
-            )
-        }
         val files = result.out.lines().map { it.trim() }.filter { it.startsWith("/") }.distinct().map(::File).filter { it.exists() }
+        // Defence in depth alongside --abort-on-unavailable-fragments: never publish a truncated download. The output goes
+        // too, or a retry would find it "already downloaded" and publish it after all.
+        if (SKIPPED_FRAGMENT_MARKER in result.out || SKIPPED_FRAGMENT_MARKER in result.err) {
+            withContext(ioDispatcher) { files.filter { it.startsWith(workDir) }.forEach { it.delete() } }
+            return DownloadAttempt(EngineEvent.Failed(Failure(FailureKind.NETWORK, "download skipped fragments", retryable = true)))
+        }
         val event = if (files.isEmpty()) {
             EngineEvent.Failed(Failure(FailureKind.UNKNOWN, "no output file reported", retryable = true))
         } else {

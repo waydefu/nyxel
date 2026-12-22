@@ -63,6 +63,7 @@ internal fun stageStringRes(state: DownloadState): Int = when (state) {
         Stage.MERGING -> R.string.stage_merging
         Stage.CONVERTING -> R.string.stage_converting
         Stage.EMBEDDING -> R.string.stage_embedding
+        Stage.UPDATING_ENGINE -> R.string.stage_updating_engine
         Stage.DOWNLOADING, null -> R.string.stage_downloading
     }
     is DownloadState.Failed, is DownloadState.Completed, DownloadState.Cancelled -> R.string.stage_downloading

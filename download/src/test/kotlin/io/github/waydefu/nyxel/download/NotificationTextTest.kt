@@ -11,8 +11,13 @@ class NotificationTextTest {
     }
 
     @Test fun unknownProgressIsIndeterminate() {
-        assertEquals(ProgressText(null, null, Stage.DOWNLOADING), progressText(null))
+        assertEquals(ProgressText(null, null, Stage.DOWNLOADING), progressText(DownloadState.Queued))
         assertEquals(ProgressText(null, null, Stage.MERGING), progressText(prog(Stage.MERGING, f = null)))
+    }
+
+    @Test fun savingHasNoStage() {
+        assertEquals(ProgressText(null, null, null), progressText(DownloadState.Publishing))
+        assertEquals(42, progressText(DownloadState.Running(prog(f = 0.426f))).percent)
     }
 
     @Test fun mime() {

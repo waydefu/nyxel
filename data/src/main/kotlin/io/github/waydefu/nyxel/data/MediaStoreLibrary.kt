@@ -3,6 +3,7 @@ package io.github.waydefu.nyxel.data
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
+import android.os.FileUtils
 import android.provider.MediaStore
 import io.github.waydefu.nyxel.core.Failure
 import io.github.waydefu.nyxel.core.FailureKind
@@ -63,7 +64,8 @@ class MediaStoreLibrary(context: Context) : MediaLibrary {
             val target = resolver.insert(collection, values) ?: throw IOException("MediaStore insert returned null")
             uri = target
             val out = resolver.openOutputStream(target) ?: throw IOException("openOutputStream returned null")
-            out.use { o -> file.inputStream().use { it.copyTo(o) } }
+            // Copies inside the kernel (sendfile) when both ends are real files; a plain loop otherwise.
+            out.use { o -> file.inputStream().use { FileUtils.copy(it, o) } }
             resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             // MediaStore renames on a collision ("name (1).mp4"); report the name that really exists.
             val finalName = resolver.query(target, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)

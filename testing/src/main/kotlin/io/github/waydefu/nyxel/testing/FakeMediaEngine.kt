@@ -9,13 +9,18 @@ import java.io.File
 /**
  * Scripted engine. [download] emits [script] in order; with [blockAt] set it suspends before emitting that index until
  * [release] is called, so a test can cancel or inspect mid-download. [stopped] counts collections that ended
- * (finished, failed or cancelled), the stand-in for "the process was stopped".
+ * (finished, failed or cancelled), the stand-in for "the process was stopped". [scripts], when not empty, gives each
+ * download its own script in order. [updateResult] is what every [update] returns.
  */
 class FakeMediaEngine(
     var probeResult: Outcome<MediaInfo> = Outcome.Err(Failure(FailureKind.UNKNOWN, "unscripted", false)),
     var script: List<EngineEvent> = emptyList(),
     var blockAt: Int? = null,
+    var updateResult: Outcome<EngineUpdate> = Outcome.Ok(EngineUpdate("fake", "fake", false)),
 ) : MediaEngine {
+    val scripts = ArrayDeque<List<EngineEvent>>()
+    var updates = 0
+        private set
     private val gate = CompletableDeferred<Unit>()
     val downloads = mutableListOf<Pair<DownloadRequest, File>>()
     @Volatile var stopped = 0
@@ -30,7 +35,7 @@ class FakeMediaEngine(
     override fun download(request: DownloadRequest, workDir: File): Flow<EngineEvent> = flow {
         downloads += request to workDir
         try {
-            script.forEachIndexed { i, e ->
+            (scripts.removeFirstOrNull() ?: script).forEachIndexed { i, e ->
                 if (i == blockAt) { reachedBlock = true; gate.await() }
                 emit(e)
             }
@@ -40,5 +45,5 @@ class FakeMediaEngine(
     }
 
     override suspend fun version(): Outcome<String> = Outcome.Ok("fake")
-    override suspend fun update(): Outcome<EngineUpdate> = Outcome.Ok(EngineUpdate("fake", "fake", false))
+    override suspend fun update(): Outcome<EngineUpdate> { updates++; return updateResult }
 }

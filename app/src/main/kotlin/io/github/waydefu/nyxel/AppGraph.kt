@@ -19,13 +19,16 @@ import io.github.waydefu.nyxel.download.DownloadReconciler
 import io.github.waydefu.nyxel.download.DownloadRunner
 import io.github.waydefu.nyxel.download.DownloadWorkerFactory
 import io.github.waydefu.nyxel.download.EngineUpdateWorkerFactory
+import io.github.waydefu.nyxel.download.WorkDirs
 import io.github.waydefu.nyxel.download.WorkManagerDownloadController
 import io.github.waydefu.nyxel.download.activeDownloadWorkNames
 import io.github.waydefu.nyxel.engine.ytdlp.YtDlpEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import java.io.File
 
 /** The only assembly point: every implementation is chosen here (docs/ARCHITECTURE.md §1, no DI framework). */
-class AppGraph(context: Context) {
+class AppGraph(context: Context, private val scope: CoroutineScope) {
     private val app = context.applicationContext
     private val clock: () -> Long = System::currentTimeMillis
 
@@ -37,15 +40,14 @@ class AppGraph(context: Context) {
     val library: MediaLibrary by lazy { MediaStoreLibrary(app) }
     val log: AppLog by lazy { FileAppLog(app) }
     val thumbnails: Thumbnails by lazy { DeviceThumbnails(app, log) }
-    private val notifications by lazy { DownloadNotifications(app) }
+    private val notifications by lazy { DownloadNotifications(app) { id -> scope.launch { controller.cancel(id) } } }
 
     // WorkManager asks NyxelApp for its Configuration on first use, which reads workerFactory below.
-    val controller by lazy { WorkManagerDownloadController(store, WorkManager.getInstance(app), clock) }
+    val controller by lazy { WorkManagerDownloadController(store, WorkManager.getInstance(app), workDirs, clock) }
 
     /** Partial downloads live in no-backup storage so a retry resumes and a cache clear does not lose them. */
-    private val runner by lazy {
-        DownloadRunner(engine, store, library, log, { File(app.noBackupFilesDir, "work/${it.value}") }, clock)
-    }
+    private val workDirs by lazy { WorkDirs(File(app.noBackupFilesDir, "work")) }
+    private val runner by lazy { DownloadRunner(engine, store, library, log, workDirs, clock) }
 
     // `{ controller.pump() }`, not `controller::pump`: a bound reference reads `controller` now, and creating it calls
     // WorkManager.getInstance, which asks NyxelApp for this factory again (init cycle, StackOverflowError on device).
@@ -57,6 +59,6 @@ class AppGraph(context: Context) {
     }
 
     val reconciler by lazy {
-        DownloadReconciler(store, { WorkManager.getInstance(app).activeDownloadWorkNames() }) { controller.pump() }
+        DownloadReconciler(store, workDirs, { WorkManager.getInstance(app).activeDownloadWorkNames() }) { controller.pump() }
     }
 }

@@ -14,5 +14,6 @@
     <string name="failure_postprocess_failed">合併或轉檔失敗</string>
     <string name="failure_engine_outdated">下載元件需要更新</string>
     <string name="failure_engine_broken">下載元件異常</string>
+    <string name="failure_site_failed">網站目前無法下載，請稍後再試</string>
     <string name="failure_unknown">下載失敗（未知原因）</string>
 </resources>

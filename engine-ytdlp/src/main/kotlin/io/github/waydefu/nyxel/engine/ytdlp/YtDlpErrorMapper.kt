@@ -17,11 +17,17 @@ internal object YtDlpErrorMapper {
         FailureKind.RATE_LIMITED to r("not a bot|HTTP Error 429|Too Many Requests"),
         FailureKind.LOGIN_REQUIRED to r("--cookies|Private video|members only|confirm your age|registered users|login required"),
         FailureKind.POSTPROCESS_FAILED to r("Postprocessing:|ffmpeg"),
+        // The media server said no although extraction worked: usually an old yt-dlp, sometimes the site itself.
+        FailureKind.SITE_FAILED to r("HTTP Error 403"),
+        // One fragment of a stream, not the whole video: a 404 here does not mean the video was removed.
+        FailureKind.NETWORK to r("\\[download\\] Got error|fragment \\d+ not found"),
         FailureKind.UNAVAILABLE to r("video is unavailable|Video unavailable|has been removed|HTTP Error 404|HTTP Error 410"),
         FailureKind.ENGINE_OUTDATED to r("Unable to extract|Failed to extract any player response|nsig|Signature extraction failed|Please report this issue"),
         FailureKind.NETWORK to r("Unable to download webpage|urlopen error|timed out|Connection reset|name resolution|Network is unreachable|HTTP Error 5\\d\\d|IncompleteRead"),
     )
-    private val retryable = setOf(FailureKind.NETWORK, FailureKind.RATE_LIMITED, FailureKind.FORMAT_GONE, FailureKind.UNKNOWN)
+    private val retryable = setOf(
+        FailureKind.NETWORK, FailureKind.RATE_LIMITED, FailureKind.FORMAT_GONE, FailureKind.SITE_FAILED, FailureKind.UNKNOWN,
+    )
     private val url = Regex("""https?://([^\s/?#"'<>)]+)[^\s"'<>)]*""", RegexOption.IGNORE_CASE)
 
     @Suppress("UNUSED_PARAMETER")

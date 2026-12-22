@@ -70,7 +70,23 @@ sealed interface EngineEvent {
     data class Failed(val failure: Failure) : EngineEvent
 }
 
-enum class Stage { DOWNLOADING, MERGING, CONVERTING, EMBEDDING }
+enum class Stage { DOWNLOADING, MERGING, CONVERTING, EMBEDDING, UPDATING_ENGINE }
+
+/** Failures a newer yt-dlp may fix: the site changed its pages, or refuses the client an old version pretends to be. */
+val FailureKind.mayNeedEngineUpdate: Boolean
+    get() = this == FailureKind.ENGINE_OUTDATED || this == FailureKind.SITE_FAILED
+
+/**
+ * Updates the engine because of [failure]. Null means a newer version was installed, so the failed step is worth one more
+ * try; otherwise the failure to show. Being up to date already means "update it" would be wrong advice: SITE_FAILED.
+ */
+suspend fun MediaEngine.updateBecauseOf(failure: Failure): Failure? {
+    if (!failure.kind.mayNeedEngineUpdate) return failure
+    return when (val r = update()) {
+        is Outcome.Ok -> if (r.value.changed) null else failure.copy(kind = FailureKind.SITE_FAILED, retryable = true)
+        is Outcome.Err -> failure
+    }
+}
 
 /** Login state handed to the engine. Phase 1 only uses [None]; [CookieFile] comes with the browser (phase 3). */
 sealed interface AuthContext {

@@ -60,6 +60,7 @@ class ShareViewModelTest {
             }
             override suspend fun retry(id: DownloadId) {}
             override suspend fun cancel(id: DownloadId) {}
+            override suspend fun remove(id: DownloadId) {}
         }
     }
 

@@ -24,6 +24,7 @@ fun pumpPlan(records: List<DownloadRecord>, maxConcurrent: Int): List<String> =
 class WorkManagerDownloadController(
     private val store: DownloadStore,
     private val work: WorkManager,
+    private val workDirs: WorkDirs,
     private val clock: () -> Long,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) : DownloadController {
@@ -41,15 +42,31 @@ class WorkManagerDownloadController(
     }
 
     override suspend fun cancel(id: DownloadId) {
-        store.transition(id, DownloadEvent.Cancel)
-        work.cancelUniqueWork(workNameOf(id))
+        // Refused while the file is being saved: stopping the work then would lose track of a file that gets saved anyway.
+        if (store.transition(id, DownloadEvent.Cancel) == null) return
+        stopAndDiscard(id)
         pump()
+    }
+
+    override suspend fun remove(id: DownloadId) {
+        store.transition(id, DownloadEvent.Cancel) // first, so a runner that is just finishing no longer publishes
+        // Still being saved: it is about to complete and can be removed a moment later.
+        if (store.get(id)?.state == DownloadState.Publishing) return
+        store.delete(id)
+        stopAndDiscard(id)
+        pump()
+    }
+
+    /** A running worker also discards when it stops; this covers queued and failed items, which have no worker. */
+    private suspend fun stopAndDiscard(id: DownloadId) {
+        work.cancelUniqueWork(workNameOf(id))
+        workDirs.discard(id)
     }
 
     /**
      * Also called by workers when they finish and by [DownloadReconciler]. APPEND_OR_REPLACE: a retry that lands while the
      * old work is still finishing runs right after it instead of being dropped; a duplicate append finds the record no
-     * longer Queued and the runner skips it.
+     * longer Queued and the worker ends without a trace.
      */
     suspend fun pump() {
         val records = store.observeActive().first()

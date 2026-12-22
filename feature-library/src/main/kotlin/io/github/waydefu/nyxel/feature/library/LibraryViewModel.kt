@@ -45,7 +45,7 @@ class LibraryViewModel(private val deps: LibraryDependencies) : ViewModel() {
             val result = deps.library.delete(done)
             if (result is Outcome.Err) { deleteError.value = result.failure.kind; return }
         }
-        deps.store.delete(id)
+        deps.controller.remove(id)
     }
 
     companion object {

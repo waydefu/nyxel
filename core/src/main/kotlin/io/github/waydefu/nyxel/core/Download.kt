@@ -77,6 +77,9 @@ fun DownloadState.on(event: DownloadEvent): DownloadState? = when (event) {
         if (this is DownloadState.Running || this == DownloadState.Publishing) DownloadState.Queued else null
 }
 
+/** Whether [DownloadController.cancel] still does anything. */
+val DownloadState.isCancellable: Boolean get() = on(DownloadEvent.Cancel) != null
+
 /** Which queued downloads to start now: oldest first, while fewer than [maxConcurrent] are running. */
 fun pickNext(records: List<DownloadRecord>, maxConcurrent: Int): List<DownloadId> {
     val busy = records.count { it.state is DownloadState.Running || it.state == DownloadState.Publishing }
@@ -88,7 +91,10 @@ fun pickNext(records: List<DownloadRecord>, maxConcurrent: Int): List<DownloadId
 interface DownloadController {
     suspend fun enqueue(request: DownloadRequest, media: MediaSnapshot): DownloadId
     suspend fun retry(id: DownloadId)
+    /** Stops the download and deletes its partial files. Too late once the file is being saved: then it completes. */
     suspend fun cancel(id: DownloadId)
+    /** Takes the item off the list, whatever its state, with its partial files. A saved file stays. */
+    suspend fun remove(id: DownloadId)
 }
 
 interface DownloadStore {
