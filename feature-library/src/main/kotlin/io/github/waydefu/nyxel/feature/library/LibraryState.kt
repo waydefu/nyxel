@@ -72,6 +72,15 @@ fun ringStage(state: DownloadState): RingStage = when (state) {
     is DownloadState.Failed, is DownloadState.Completed, DownloadState.Cancelled -> RingStage.WAITING // these show no ring
 }
 
+enum class ItemAction { OPEN, SHARE, DELETE }
+
+/** What the ⋮ menu offers. A failed download has no file to open or share; an active one has its cancel button. */
+fun itemActions(state: DownloadState): List<ItemAction> = when (state) {
+    is DownloadState.Completed -> ItemAction.entries
+    is DownloadState.Failed -> listOf(ItemAction.DELETE)
+    else -> emptyList()
+}
+
 fun DownloadRecord.mimeHint(): String = if (kind == MediaKind.AUDIO) "audio/*" else "video/*"
 
 internal fun stageStringRes(state: DownloadState): Int = when (state) {

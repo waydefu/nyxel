@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -12,6 +13,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -88,8 +90,8 @@ class MainActivity : ComponentActivity() {
                             TopBar(onSettings = { screen = Screen.SETTINGS })
                             val library by libraryVm.state.collectAsStateWithLifecycle()
                             LibraryScreen(
-                                library, libraryVm::onEvent, onOpen = ::open, modifier = Modifier.weight(1f),
-                                thumbnail = libraryVm::thumbnail,
+                                library, libraryVm::onEvent, onOpen = ::open, onShare = ::share,
+                                modifier = Modifier.weight(1f), thumbnail = libraryVm::thumbnail,
                             )
                         }
                         Screen.SETTINGS -> {
@@ -120,15 +122,24 @@ class MainActivity : ComponentActivity() {
         runCatching { startActivity(intent) }.onFailure { app.log.error("MainActivity", "no app to open media", it) }
     }
 
+    private fun share(contentUri: String, mimeHint: String?) {
+        runCatching { send(contentUri.toUri(), mimeHint ?: "*/*", R.string.share_media_title) }
+            .onFailure { app.log.error("MainActivity", "media share failed", it) }
+    }
+
     /** SPEC §8: the user chooses where the log goes; the zip is readable only through this one-time grant. */
     private fun shareLog(zip: File) {
         runCatching {
-            val uri = FileProvider.getUriForFile(this, "$packageName.files", zip)
-            val send = Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, uri)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            send.clipData = ClipData.newRawUri(zip.name, uri) // carries the grant through the chooser
-            startActivity(Intent.createChooser(send, getString(R.string.share_log_title)))
+            send(FileProvider.getUriForFile(this, "$packageName.files", zip), "application/zip", R.string.share_log_title)
         }.onFailure { app.log.error("MainActivity", "log share failed", it) }
+    }
+
+    /** Lets the user pick an app, which may then read this one file. */
+    private fun send(uri: Uri, type: String, @StringRes title: Int) {
+        val send = Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri(null, uri) // carries the grant through the chooser
+        startActivity(Intent.createChooser(send, getString(title)))
     }
 }
 

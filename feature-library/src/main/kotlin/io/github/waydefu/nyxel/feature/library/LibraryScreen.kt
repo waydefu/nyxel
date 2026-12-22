@@ -31,7 +31,10 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -79,13 +82,17 @@ fun LibraryScreen(
     state: LibraryUiState,
     onEvent: (LibraryEvent) -> Unit,
     onOpen: (contentUri: String, mimeHint: String?) -> Unit,
+    onShare: (contentUri: String, mimeHint: String?) -> Unit,
     modifier: Modifier = Modifier,
     thumbnail: suspend (DownloadRecord) -> ByteArray? = { null },
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var pendingDelete by remember { mutableStateOf<DownloadRecord?>(null) }
     val list: @Composable (Modifier) -> Unit = {
-        ItemList(tab, if (tab == 0) state.downloading else state.completed, onEvent, onOpen, thumbnail, { r -> pendingDelete = r }, it)
+        ItemList(
+            tab, if (tab == 0) state.downloading else state.completed, onEvent, onOpen, onShare, thumbnail,
+            { r -> pendingDelete = r }, it,
+        )
     }
 
     BoxWithConstraints(modifier.fillMaxSize(), Alignment.TopCenter) {
@@ -212,6 +219,7 @@ private fun ItemList(
     records: List<DownloadRecord>,
     onEvent: (LibraryEvent) -> Unit,
     onOpen: (String, String?) -> Unit,
+    onShare: (String, String?) -> Unit,
     thumbnail: suspend (DownloadRecord) -> ByteArray?,
     onDelete: (DownloadRecord) -> Unit,
     modifier: Modifier,
@@ -226,7 +234,7 @@ private fun ItemList(
     }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(records, key = { it.id.value }) { rec ->
-            ItemRow(rec, onEvent, onOpen, thumbnail, onDelete = { onDelete(rec) }, Modifier.animateItem())
+            ItemRow(rec, onEvent, onOpen, onShare, thumbnail, onDelete = { onDelete(rec) }, Modifier.animateItem())
         }
     }
 }
@@ -250,6 +258,7 @@ private fun ItemRow(
     rec: DownloadRecord,
     onEvent: (LibraryEvent) -> Unit,
     onOpen: (String, String?) -> Unit,
+    onShare: (String, String?) -> Unit,
     thumbnail: suspend (DownloadRecord) -> ByteArray?,
     onDelete: () -> Unit,
     modifier: Modifier,
@@ -265,11 +274,14 @@ private fun ItemRow(
         st == DownloadState.Publishing -> Modifier // too late to stop, and done in a moment
         else -> Modifier.combinedClickable(onLongClickLabel = deleteLabel, onLongClick = onDelete) {}
     }
+    val actions = itemActions(st)
     // Only a finished item opens when tapped; the others are panels.
     val border = if (st is DownloadState.Completed) NyxelColors.ControlBorder else NyxelColors.PanelBorder
     Column(
         modifier.fillMaxWidth().clip(shape).background(NyxelColors.Panel).border(1.dp, border, shape)
-            .then(touch).heightIn(min = 72.dp).padding(12.dp),
+            .then(touch).heightIn(min = 72.dp)
+            // The ⋮ button brings its own space at the end; the title needs the width.
+            .padding(start = 12.dp, top = 12.dp, end = if (actions.isEmpty()) 12.dp else 4.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -286,6 +298,16 @@ private fun ItemRow(
             if (st.isCancellable) {
                 ItemButton(stringResource(R.string.cancel), stringResource(R.string.cancel_cd, title)) { onEvent(LibraryEvent.Cancel(rec.id)) }
             }
+            if (actions.isNotEmpty()) {
+                ItemMenu(title, actions) { action ->
+                    val saved = (st as? DownloadState.Completed)?.media
+                    when (action) {
+                        ItemAction.OPEN -> saved?.let { onOpen(it.contentUri, rec.mimeHint()) }
+                        ItemAction.SHARE -> saved?.let { onShare(it.contentUri, rec.mimeHint()) }
+                        ItemAction.DELETE -> onDelete()
+                    }
+                }
+            }
         }
         // Its own line: next to the text, two buttons left the title about six characters wide.
         if (st is DownloadState.Failed) {
@@ -299,12 +321,34 @@ private fun ItemRow(
     }
 }
 
+/** The visible way to what tapping and long-pressing the item do, plus sharing. */
+@Composable
+private fun ItemMenu(title: String, actions: List<ItemAction>, onAction: (ItemAction) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton({ open = true }, Modifier.size(MinTouch)) {
+            Icon(painterResource(R.drawable.library_more), stringResource(R.string.more_cd, title), tint = NyxelColors.TextMuted)
+        }
+        DropdownMenu(open, { open = false }) {
+            actions.forEach { action ->
+                val label = when (action) {
+                    ItemAction.OPEN -> R.string.open
+                    ItemAction.SHARE -> R.string.share
+                    ItemAction.DELETE -> R.string.delete_action
+                }
+                DropdownMenuItem({ Text(stringResource(label)) }, { open = false; onAction(action) })
+            }
+        }
+    }
+}
+
 @Composable
 private fun Details(rec: DownloadRecord) {
     when (val st = rec.state) {
         is DownloadState.Completed -> {
             Detail(rec.media.uploader)
-            Detail(listOfNotNull(rec.choice.shortLabel(), rec.media.durationSec?.let(::formatDuration), formatBytes(st.media.bytes)).joinToString(" · "))
+            val size = formatBytes(st.media.bytes).replace(' ', '\u00A0') // a line break must not part number and unit
+            Detail(listOfNotNull(rec.choice.shortLabel(), rec.media.durationSec?.let(::formatDuration), size).joinToString(" · "))
         }
         is DownloadState.Failed -> Detail(stringResource(st.failure.kind.messageRes()), MaterialTheme.colorScheme.error, maxLines = 3)
         else -> {
@@ -321,8 +365,9 @@ private fun Details(rec: DownloadRecord) {
     }
 }
 
+/** Room for two lines: narrow phones and large fonts need them. */
 @Composable
-private fun Detail(text: String?, color: Color = NyxelColors.TextMuted, maxLines: Int = 1) {
+private fun Detail(text: String?, color: Color = NyxelColors.TextMuted, maxLines: Int = 2) {
     if (text.isNullOrEmpty()) return
     Text(
         text, color = color, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "lnum, tnum"),

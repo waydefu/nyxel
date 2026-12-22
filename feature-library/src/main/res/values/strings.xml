@@ -23,6 +23,8 @@
     <string name="remove">移除</string>
     <string name="remove_cd">移除：%1$s</string>
     <string name="open">開啟</string>
+    <string name="share">分享</string>
+    <string name="more_cd">更多動作：%1$s</string>
     <string name="delete_action">刪除</string>
     <string name="percent">%1$d%%</string>
     <string name="time_left">剩 %1$s</string>

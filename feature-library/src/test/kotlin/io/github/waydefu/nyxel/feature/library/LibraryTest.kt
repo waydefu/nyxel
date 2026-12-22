@@ -156,6 +156,14 @@ class LibraryTest {
         assertEquals(RingStage.UNKNOWN, ringStage(running(Stage.UPDATING_ENGINE)))
     }
 
+    @Test fun menuOffersOnlyWhatWorks() {
+        assertEquals(listOf(ItemAction.OPEN, ItemAction.SHARE, ItemAction.DELETE), itemActions(DownloadState.Completed(saved)))
+        assertEquals(listOf(ItemAction.DELETE), itemActions(DownloadState.Failed(fail)))
+        for (s in listOf(DownloadState.Queued, DownloadState.Waiting, DownloadState.Running(null), DownloadState.Paused, DownloadState.Publishing)) {
+            assertTrue(itemActions(s).isEmpty())
+        }
+    }
+
     @Test fun transferTextLeavesOutTheUnknown() {
         assertEquals("50 B / 100 B · 1.5 KB/s", transferText(prog(1536)))
         assertEquals("50 B / 100 B", transferText(prog(null)))
