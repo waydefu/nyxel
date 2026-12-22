@@ -48,10 +48,4 @@ class PumpReconcileTest {
         DownloadReconciler(InMemoryDownloadStore(states.map { rec(it.key, it.value) }), WorkDirs(tmp), { emptySet() }) {}.reconcile()
         assertEquals(setOf("failed", "queued", "running"), tmp.list()!!.toSet())
     }
-
-    @Test fun freeSpaceIsReadBeforeTheDirectoryExists(@TempDir tmp: File) {
-        assertEquals(tmp.usableSpace / GB, WorkDirs(File(tmp, "not/yet")).freeBytes() / GB)
-    }
-
-    private companion object { const val GB = 1L shl 30 }
 }

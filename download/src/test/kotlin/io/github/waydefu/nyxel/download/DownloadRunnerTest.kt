@@ -22,7 +22,7 @@ class DownloadRunnerTest {
     private var free = Long.MAX_VALUE
 
     private fun runner(library: MediaLibrary = this.library, clock: () -> Long = { now }) =
-        DownloadRunner(engine, store, library, log, WorkDirs(tmp), clock, { free })
+        DownloadRunner(engine, store, library, log, WorkDirs(tmp), clock) { it <= free }
     private fun workDir() = File(tmp, "a")
     private fun events() = store.applied.map { it.second }
     private fun file(name: String, size: Int) = File(workDir().apply { mkdirs() }, name).also { it.writeBytes(ByteArray(size)) }
@@ -41,7 +41,7 @@ class DownloadRunnerTest {
     @Test fun rerunAfterSystemStopRequeuesAndCompletes() = runTest {
         val stale = InMemoryDownloadStore(listOf(rec("a", DownloadState.Running(prog()))))
         engine.script = listOf(EngineEvent.Finished(listOf(file("v.mp4", 3))))
-        DownloadRunner(engine, stale, library, log, WorkDirs(tmp), { now }).run(id)
+        DownloadRunner(engine, stale, library, log, WorkDirs(tmp), { now }) { true }.run(id)
         assertTrue(stale.state(id) is DownloadState.Completed)
         assertEquals("Interrupted", stale.applied.first().second::class.simpleName)
     }

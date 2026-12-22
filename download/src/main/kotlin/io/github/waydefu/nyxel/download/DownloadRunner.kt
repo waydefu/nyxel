@@ -14,7 +14,8 @@ class DownloadRunner(
     private val log: AppLog,
     private val workDirs: WorkDirs,
     private val clock: () -> Long,
-    private val freeBytes: () -> Long = workDirs::freeBytes,
+    /** False when that many more bytes do not fit on the device. */
+    private val makeRoomFor: (Long) -> Boolean,
 ) {
     /** False when there was nothing to run: the record is gone, finished, or not queued. */
     suspend fun run(id: DownloadId): Boolean {
@@ -99,7 +100,8 @@ class DownloadRunner(
     private fun hasSpace(record: DownloadRecord): Boolean {
         val expected = record.media.estimatedBytes ?: return true
         val already = workDirs.of(record.id).walk().filter(File::isFile).sumOf(File::length)
-        return freeBytes() >= expected * 2 - already
+        val missing = expected * 2 - already
+        return missing <= 0 || makeRoomFor(missing)
     }
 
     private suspend fun publish(record: DownloadRecord, end: EngineEvent.Finished) {

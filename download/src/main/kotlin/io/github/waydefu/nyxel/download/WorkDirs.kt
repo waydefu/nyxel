@@ -1,9 +1,13 @@
 package io.github.waydefu.nyxel.download
 
+import android.content.Context
+import android.os.storage.StorageManager
+import androidx.annotation.WorkerThread
 import io.github.waydefu.nyxel.core.DownloadId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 /**
  * Where partial downloads live: one directory per download under [root]. They can be gigabytes and nothing else shows or
@@ -20,10 +24,19 @@ class WorkDirs(private val root: File) {
     suspend fun sweep(needed: suspend (DownloadId) -> Boolean): Int = withContext(Dispatchers.IO) {
         root.listFiles().orEmpty().filterNot { needed(DownloadId(it.name)) }.count { it.deleteRecursively() }
     }
+}
 
-    /** Free space where the partial files go; saved files share the same storage. */
-    fun freeBytes(): Long {
-        val existing = generateSequence(root) { it.parentFile }.firstOrNull { it.exists() }
-        return existing?.usableSpace ?: Long.MAX_VALUE
+/**
+ * Whether [bytes] fit in the app's private storage, which saved files share. The system deletes cached files of other apps
+ * to make them fit, as it would for any large download: free space alone would report "full" too early.
+ */
+@WorkerThread
+fun Context.makeRoomFor(bytes: Long): Boolean {
+    val storage = getSystemService(StorageManager::class.java)
+    return try {
+        storage.allocateBytes(StorageManager.UUID_DEFAULT, bytes)
+        true
+    } catch (_: IOException) {
+        false
     }
 }

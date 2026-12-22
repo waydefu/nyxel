@@ -22,6 +22,7 @@ import io.github.waydefu.nyxel.download.EngineUpdateWorkerFactory
 import io.github.waydefu.nyxel.download.WorkDirs
 import io.github.waydefu.nyxel.download.WorkManagerDownloadController
 import io.github.waydefu.nyxel.download.activeDownloadWorkNames
+import io.github.waydefu.nyxel.download.makeRoomFor
 import io.github.waydefu.nyxel.engine.ytdlp.YtDlpEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -47,7 +48,7 @@ class AppGraph(context: Context, private val scope: CoroutineScope) {
 
     /** Partial downloads live in no-backup storage so a retry resumes and a cache clear does not lose them. */
     private val workDirs by lazy { WorkDirs(File(app.noBackupFilesDir, "work")) }
-    private val runner by lazy { DownloadRunner(engine, store, library, log, workDirs, clock) }
+    private val runner by lazy { DownloadRunner(engine, store, library, log, workDirs, clock, app::makeRoomFor) }
 
     // `{ controller.pump() }`, not `controller::pump`: a bound reference reads `controller` now, and creating it calls
     // WorkManager.getInstance, which asks NyxelApp for this factory again (init cycle, StackOverflowError on device).

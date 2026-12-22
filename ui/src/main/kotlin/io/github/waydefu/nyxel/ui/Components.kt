@@ -97,14 +97,14 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
 @Composable
 private fun PillButton(
     onClick: () -> Unit,
-    look: Modifier,
+    modifier: Modifier,
     enabled: Boolean,
     busy: Boolean,
     tint: Color,
     label: @Composable RowScope.() -> Unit,
 ) {
     Row(
-        Modifier.alpha(if (enabled || busy) 1f else 0.5f).then(look).clip(CircleShape)
+        Modifier.alpha(if (enabled || busy) 1f else 0.5f).then(modifier).clip(CircleShape)
             .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick)
             .heightIn(min = MinTouch).padding(PaddingValues(horizontal = 24.dp, vertical = 10.dp)),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
