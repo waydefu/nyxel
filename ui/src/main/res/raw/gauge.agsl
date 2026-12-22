@@ -145,7 +145,7 @@ float4 hole(float3 ro, float3 rd) {
         }
         p = q;
     }
-    float ring = exp(-pow((near - RS * 1.50) / 0.012, 2.0));              // light that nearly fell in
+    float k = (near - RS * 1.50) / 0.012, ring = exp(-k * k);             // no pow: the base is negative here; light that nearly fell in
     c.rgb += float3(1.0, 0.86, 1.0) * ring * mix(0.10, 0.9, uPower) * (near < RS * 1.02 ? 0.0 : 1.0);
     return c;
 }

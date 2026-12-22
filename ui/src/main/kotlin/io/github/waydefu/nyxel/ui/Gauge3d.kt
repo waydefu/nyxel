@@ -5,7 +5,7 @@ import android.graphics.RuntimeShader
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -43,7 +44,9 @@ fun Gauge3d(input: GaugeInput, modifier: Modifier = Modifier) {
     val shaders = remember { GaugeShaders.load { resources.openRawResource(R.raw.gauge).bufferedReader().use { it.readText() } } }
     if (shaders == null) {
         val stage = if (input.downloading + input.finishing > 0) RingStage.DOWNLOADING else RingStage.WAITING
-        Box(modifier.aspectRatio(GAUGE_ASPECT)) { ProgressRing(stage, Modifier.fillMaxSize().aspectRatio(1f), input.fraction) }
+        Box(modifier.aspectRatio(GAUGE_ASPECT), Alignment.Center) {
+            ProgressRing(stage, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true), input.fraction)
+        }
         return
     }
     val motion = remember { GaugeMotion().apply { aim(input); snap() } }
@@ -54,14 +57,15 @@ fun Gauge3d(input: GaugeInput, modifier: Modifier = Modifier) {
         var last = 0L
         snapshotFlow { current }.collectLatest { next ->
             motion.aim(next)
-            if (!ValueAnimator.areAnimatorsEnabled()) {
-                motion.snap()
-                moving[0] = false
-                frame.intValue++
-                return@collectLatest
-            }
             moving[0] = true
             do {
+                // Asked on every pass: people can turn animations off while a long merge is running.
+                if (!ValueAnimator.areAnimatorsEnabled()) {
+                    motion.snap()
+                    moving[0] = false
+                    frame.intValue++
+                    break
+                }
                 val now = withFrameNanos { it }
                 val since = (now - last) / 1e9f
                 // The turning disc needs no more than 30 frames a second, whatever the display does.

@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -153,12 +154,17 @@ private fun Notice(title: String, text: String, onDismiss: () -> Unit) = AlertDi
 /** SPEC §9: total speed as the big number, how many are running and waiting, and the 3D gauge for all of them together. */
 @Composable
 private fun SpeedPanel(state: LibraryUiState) {
+    BoxWithConstraints {
+        SpeedPanel(state, gaugeWidth(maxWidth, LocalDensity.current.fontScale))
+    }
+}
+
+@Composable
+private fun SpeedPanel(state: LibraryUiState, gauge: Dp?) {
     val shape = RoundedCornerShape(20.dp)
-    // At large font sizes the numbers need the whole width.
-    val showGauge = LocalDensity.current.fontScale <= 1.4f
     Row(
         Modifier.fillMaxWidth().clip(shape).background(NyxelColors.PanelRaised.copy(alpha = 0.72f))
-            .border(1.dp, NyxelColors.PanelBorder, shape).padding(start = 16.dp, top = 12.dp, end = if (showGauge) 6.dp else 16.dp, bottom = 12.dp),
+            .border(1.dp, NyxelColors.PanelBorder, shape).padding(start = 16.dp, top = 12.dp, end = if (gauge != null) 6.dp else 16.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -171,7 +177,7 @@ private fun SpeedPanel(state: LibraryUiState) {
                 Count(state.waitingCount, stringResource(R.string.count_waiting))
             }
         }
-        if (showGauge) Gauge3d(gaugeInput(state), Modifier.weight(1.15f).widthIn(max = 200.dp))
+        if (gauge != null) Gauge3d(gaugeInput(state), Modifier.width(gauge))
     }
 }
 

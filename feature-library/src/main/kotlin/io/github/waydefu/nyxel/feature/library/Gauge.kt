@@ -1,5 +1,7 @@
 package io.github.waydefu.nyxel.feature.library
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.waydefu.nyxel.core.DownloadState
 import io.github.waydefu.nyxel.core.Stage
 import io.github.waydefu.nyxel.ui.GaugeInput
@@ -36,4 +38,12 @@ internal fun gaugeInput(state: LibraryUiState): GaugeInput {
         waiting = state.waitingCount,
         finished = state.completed.size,
     )
+}
+
+/** Width of the gauge in a speed panel of [panel], or null where the numbers need the room: "123.4 MB/s" must fit beside it. */
+internal fun gaugeWidth(panel: Dp, fontScale: Float): Dp? {
+    val inner = panel - 22.dp // the panel's own padding
+    val gauge = minOf(inner * 0.535f, 200.dp)
+    val text = inner - gauge - 8.dp
+    return gauge.takeIf { fontScale <= 1.4f && text >= 96.dp * fontScale }
 }

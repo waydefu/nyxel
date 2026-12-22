@@ -69,6 +69,18 @@ class GaugeMotionTest {
         assertEquals(1f, m.flash)
     }
 
+    @Test fun `it flashes too when the count arrives after the work has left the list`() {
+        val m = GaugeMotion().apply { aim(merging.copy(finished = 40)) }
+        m.run(1f)
+        m.aim(GaugeInput(finished = 40))
+        m.step(0.03f)
+        m.aim(GaugeInput(finished = 41))
+        assertEquals(1f, m.flash)
+        m.run(12f)
+        m.aim(GaugeInput(finished = 42)) // at rest: not a download that ended here
+        assertEquals(0f, m.flash)
+    }
+
     @Test fun `without animations it shows the resting pose, and merging still looks different`() {
         val m = GaugeMotion().apply { aim(loading); snap() }
         assertEquals(12f, m.lit)

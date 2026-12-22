@@ -1,7 +1,11 @@
 package io.github.waydefu.nyxel.feature.library
 
 import io.github.waydefu.nyxel.core.*
+import androidx.compose.ui.unit.dp
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class GaugeTest {
@@ -41,5 +45,13 @@ class GaugeTest {
         assertEquals(0f, g.fraction)
         assertEquals(0, g.downloading + g.finishing + g.waiting)
         assertEquals(1, g.finished)
+    }
+
+    @Test fun gaugeLeavesRoomForTheNumbers() {
+        assertTrue(gaugeWidth(379.dp, 1f)!! > 180.dp)
+        assertEquals(200.dp, gaugeWidth(608.dp, 1f)) // a tablet: the list keeps its height
+        assertNotNull(gaugeWidth(280.dp, 1f))
+        assertNull(gaugeWidth(280.dp, 1.3f))
+        assertNull(gaugeWidth(608.dp, 1.5f))
     }
 }

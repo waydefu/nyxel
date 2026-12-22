@@ -44,10 +44,13 @@ class GaugeMotion {
     private var spinSpeed = 0f
     private var tiltSpeed = 0f
 
+    /** Work was going on and the gauge has not come to rest since: the count of finished ones can arrive a little later. */
+    private var worked = false
+
     fun aim(next: GaugeInput) {
-        val wasBusy = input.downloading + input.finishing > 0
-        if (wasBusy && next.finished > input.finished) flash = 1f
+        if (worked && next.finished > input.finished) flash = 1f
         input = next
+        if (busy) worked = true
     }
 
     private val busy get() = input.downloading + input.finishing > 0
@@ -88,6 +91,7 @@ class GaugeMotion {
             tiltSpeed = 0f
             if (tilt == flat) tilt = 0f
         }
+        if (settled && !busy) worked = false
         return !settled
     }
 
@@ -97,6 +101,7 @@ class GaugeMotion {
         // Tumbling is told by the hoop standing up, moving or not.
         tilt = if (tumbling) 1.0f else 0f
         flash = 0f; spinSpeed = 0f; tiltSpeed = 0f
+        worked = busy
     }
 
     private val settled get() = lit == litTarget && power == powerTarget && hold == holdTarget && yaw == yawTarget &&
